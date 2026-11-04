@@ -1,39 +1,99 @@
 /**
  * MockMaster resume parser — section-aware extraction for PDF/DOCX
+ * Supports IT, science, chemistry, physics, biology, education, finance, marketing and general domains.
  */
 (function () {
-  const TECH_SKILLS = [
+  // IT / Software
+  const IT_SKILLS = [
     'JavaScript','TypeScript','Python','Java','C++','C#','C','PHP','Ruby','Swift','Kotlin','Go','Rust',
     'React','Angular','Vue','Next.js','Node.js','Express','Django','Flask','Spring','Laravel','Flutter',
     'HTML','CSS','SASS','SCSS','Tailwind','Bootstrap','SQL','MySQL','PostgreSQL','MongoDB','Firebase','Redis',
     'AWS','Azure','GCP','Docker','Kubernetes','Git','GitHub','CI/CD','Jenkins','Linux',
     'REST','GraphQL','API','Microservices','Agile','Scrum','Jira','Figma','Postman',
     'Excel','Advanced Excel','Power BI','Tableau','Data Analytics','Data Analysis','Machine Learning',
-    'IoT','Android','CRM','Salesforce','SAP','WordPress','Selenium','Jest'
+    'IoT','Android','CRM','Salesforce','SAP','WordPress','Selenium','Jest','TensorFlow','PyTorch','Pandas','NumPy'
   ];
+
+  // Science / Chemistry / Physics / Biology / Lab
+  const SCIENCE_SKILLS = [
+    'Organic Chemistry','Inorganic Chemistry','Physical Chemistry','Analytical Chemistry','Biochemistry',
+    'Spectroscopy','Chromatography','HPLC','GC-MS','NMR','IR Spectroscopy','Mass Spectrometry','Titration',
+    'Lab Safety','Good Laboratory Practice','GLP','SOP','Quality Control','Quality Assurance','Method Validation',
+    'Quantum Mechanics','Classical Mechanics','Thermodynamics','Electromagnetism','Optics','Solid State Physics',
+    'Nuclear Physics','Particle Physics','Statistical Mechanics','Condensed Matter','Astrophysics',
+    'Molecular Biology','Cell Biology','Genetics','Microbiology','Immunology','Biotechnology','PCR','ELISA',
+    'Western Blot','Cell Culture','CRISPR','Bioinformatics','Genomics','Proteomics','Pharmacology',
+    'Materials Science','Nanotechnology','Polymer Chemistry','Catalysis','Electrochemistry','Environmental Chemistry',
+    'Research Methodology','Scientific Writing','Data Analysis','Statistical Analysis','R','MATLAB','OriginLab',
+    'LabVIEW','COMSOL','Gaussian','ChemDraw','PyMOL','ImageJ','SPSS','GraphPad','LaTeX'
+  ];
+
+  // Education / Training / Soft & general professional
+  const GENERAL_SKILLS = [
+    'Curriculum Design','Lesson Planning','Classroom Management','Student Assessment','Pedagogy',
+    'Educational Technology','Differentiated Instruction','Special Education','Counseling',
+    'Project Management','Stakeholder Management','Risk Management','Budgeting','Forecasting',
+    'Market Research','Digital Marketing','SEO','Content Marketing','Brand Management','Sales',
+    'Financial Analysis','Accounting','Auditing','Taxation','Compliance','Regulatory Affairs',
+    'Clinical Research','GCP','Pharmacovigilance','Medical Writing','Health & Safety','EHS'
+  ];
+
+  const TECH_SKILLS = IT_SKILLS.concat(SCIENCE_SKILLS).concat(GENERAL_SKILLS);
 
   const SOFT_SKILLS = [
     'Communication','Leadership','Teamwork','Problem Solving','Time Management','Collaboration',
-    'Mentoring','Presentation','Facilitation','Training','Coordination'
+    'Mentoring','Presentation','Facilitation','Training','Coordination','Critical Thinking',
+    'Analytical Thinking','Attention to Detail','Creativity','Adaptability','Initiative',
+    'Conflict Resolution','Negotiation','Public Speaking','Scientific Communication'
   ];
+
+  const PDFJS_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+  const PDFJS_WORKER_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+  const MAMMOTH_CDN = 'https://cdnjs.cloudflare.com/ajax/libs/mammoth/1.6.0/mammoth.browser.min.js';
 
   function loadScript(src) {
     return new Promise((resolve, reject) => {
       if (document.querySelector(`script[src="${src}"]`)) return resolve();
       const s = document.createElement('script');
-      s.src = src; s.onload = resolve; s.onerror = () => reject(new Error('load fail ' + src));
+      s.src = src;
+      s.onload = resolve;
+      s.onerror = () => reject(new Error('load fail ' + src));
       document.head.appendChild(s);
     });
   }
 
+  async function loadPdfJs() {
+    // Prefer local vendor if present, otherwise CDN
+    try {
+      await loadScript('/vendor/pdfjs/pdf.min.js');
+      if (typeof pdfjsLib !== 'undefined') {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = '/vendor/pdfjs/pdf.worker.min.js';
+        return;
+      }
+    } catch (_) {}
+    await loadScript(PDFJS_CDN);
+    if (typeof pdfjsLib !== 'undefined') {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_CDN;
+    } else {
+      throw new Error('PDF.js failed to load');
+    }
+  }
+
+  async function loadMammoth() {
+    try {
+      await loadScript('/vendor/mammoth/mammoth.browser.min.js');
+      if (typeof mammoth !== 'undefined') return;
+    } catch (_) {}
+    await loadScript(MAMMOTH_CDN);
+    if (typeof mammoth === 'undefined') throw new Error('Mammoth failed to load');
+  }
+
   async function extractTextFromPDF(file) {
-    await loadScript('/vendor/pdfjs/pdf.min.js');
-    pdfjsLib.GlobalWorkerOptions.workerSrc =
-      '/vendor/pdfjs/pdf.worker.min.js';
+    await loadPdfJs();
     const buf = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
     const parts = [];
-    for (let i = 1; i <= Math.min(pdf.numPages, 12); i++) {
+    for (let i = 1; i <= Math.min(pdf.numPages, 15); i++) {
       const page = await pdf.getPage(i);
       const content = await page.getTextContent();
       let lastY = null;
@@ -54,7 +114,7 @@
   }
 
   async function extractTextFromDOCX(file) {
-    await loadScript('/vendor/mammoth/mammoth.browser.min.js');
+    await loadMammoth();
     const buf = await file.arrayBuffer();
     const result = await mammoth.extractRawText({ arrayBuffer: buf });
     return result.value || '';
@@ -62,13 +122,29 @@
 
   async function extractText(file) {
     const name = (file.name || '').toLowerCase();
+    const type = (file.type || '').toLowerCase();
     try {
-      if (name.endsWith('.pdf')) return await extractTextFromPDF(file);
-      if (name.endsWith('.docx')) return await extractTextFromDOCX(file);
-      if (name.endsWith('.txt') || name.endsWith('.md')) return await file.text();
+      if (name.endsWith('.pdf') || type === 'application/pdf') {
+        return await extractTextFromPDF(file);
+      }
+      if (name.endsWith('.docx') || type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document') {
+        return await extractTextFromDOCX(file);
+      }
+      if (name.endsWith('.doc') || type === 'application/msword') {
+        // Legacy .doc is not supported client-side; guide the user
+        throw new Error('Legacy .doc format is not supported. Please save as PDF or DOCX and try again.');
+      }
+      if (name.endsWith('.txt') || name.endsWith('.md') || type.startsWith('text/')) {
+        return await file.text();
+      }
+      // Last resort: try as text
       try { return await file.text(); } catch { return ''; }
     } catch (err) {
       console.warn('[ResumeParser]', err);
+      // Re-throw known format errors so UI can show a clear message
+      if (err && /not supported|failed to load|Legacy/i.test(String(err.message || err))) {
+        throw err;
+      }
       return '';
     }
   }
@@ -86,12 +162,12 @@
   }
 
   const SECTION_HEADERS = [
-    ['summary', /^(professional\s+summary|summary|profile|objective|about\s+me)\b/i],
-    ['competencies', /^(core\s+competencies|competencies|key\s+skills|skills|technical\s+skills|core\s+skills)\b/i],
-    ['experience', /^(professional\s+experience|work\s+experience|experience|employment|work\s+history)\b/i],
-    ['education', /^(education|academic|qualifications|degrees)\b/i],
-    ['projects', /^(projects|personal\s+projects|key\s+projects|portfolio)\b/i],
-    ['certifications', /^(certifications|certificates|licenses)\b/i]
+    ['summary', /^(professional\s+summary|summary|profile|objective|about\s+me|research\s+interest)\b/i],
+    ['competencies', /^(core\s+competencies|competencies|key\s+skills|skills|technical\s+skills|core\s+skills|laboratory\s+skills|research\s+skills)\b/i],
+    ['experience', /^(professional\s+experience|work\s+experience|experience|employment|work\s+history|research\s+experience|teaching\s+experience|industrial\s+experience)\b/i],
+    ['education', /^(education|academic|qualifications|degrees|academic\s+background)\b/i],
+    ['projects', /^(projects|personal\s+projects|key\s+projects|portfolio|research\s+projects|thesis|dissertation)\b/i],
+    ['certifications', /^(certifications|certificates|licenses|publications|awards|honors)\b/i]
   ];
 
   function splitSections(text) {
@@ -359,7 +435,27 @@
   }
 
   async function parseResumeFile(file) {
-    const rawText = await extractText(file);
+    let rawText = '';
+    let extractionNote = '';
+    try {
+      rawText = await extractText(file);
+    } catch (err) {
+      const msg = (err && err.message) ? String(err.message) : 'Unknown error';
+      console.warn('[ResumeParser] extract failed:', msg);
+      return {
+        name: (file.name || '').replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '),
+        email: '', phone: '', location: '',
+        currentRole: '', experienceYears: 0, careerLevel: 'Entry-level',
+        skills: { technical: [], soft: [], tools: [], frameworks: [], languages: [] },
+        education: [], experience: [], projects: [], competencies: [],
+        extractedFromFile: false,
+        extractionNote: msg.includes('Legacy') || msg.includes('not supported')
+          ? msg
+          : 'Could not read this file. Please upload a text-based PDF or DOCX (not a scanned image PDF).',
+        fileName: file.name,
+        rawTextLength: 0
+      };
+    }
     console.info('[ResumeParser] chars:', (rawText || '').length);
     if (!rawText || rawText.trim().length < 40) {
       return {
@@ -369,7 +465,7 @@
         skills: { technical: [], soft: [], tools: [], frameworks: [], languages: [] },
         education: [], experience: [], projects: [], competencies: [],
         extractedFromFile: false,
-        extractionNote: 'Could not read text. Prefer a text-based PDF (not scanned) or DOCX.',
+        extractionNote: 'Could not extract readable text. Use a text-based PDF (not scanned) or a DOCX file.',
         fileName: file.name,
         rawTextLength: 0
       };

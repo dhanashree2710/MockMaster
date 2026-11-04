@@ -7,16 +7,24 @@
   function matchDomain(text) {
     const t = String(text || '').toLowerCase();
     if (!t.trim()) return null;
-    // Check role keywords carefully — order by specificity of ROLE not random skills
+    // Order by specificity of ROLE
     if (/data\s*analyst|business\s*analyst|data\s*scien|machine\s*learning|\bml\s*engineer|power\s*bi|tableau|data\s*engineer/i.test(t)) return 'data';
     if (/front\s*-?\s*end|frontend|react\s*developer|angular\s*developer|vue\s*developer|ui\s*developer/i.test(t)) return 'frontend';
     if (/back\s*-?\s*end|backend|node\.?js\s*developer|django|spring\s*boot|java\s*developer|python\s*developer|api\s*developer/i.test(t)) return 'backend';
     if (/full\s*-?\s*stack/i.test(t)) return 'fullstack';
     if (/\bhr\b|human\s*resource|recruiter|talent\s*acquisition/i.test(t)) return 'hr';
-    if (/\btrainer\b|training\s*&\s*development|\bl&d\b|instructional\s*design/i.test(t)) return 'training';
+    if (/\btrainer\b|training\s*&\s*development|\bl&d\b|instructional\s*design|teacher|lecturer|professor|educator/i.test(t)) return 'training';
     if (/\bqa\b|test\s*engineer|sdet|automation\s*test/i.test(t)) return 'qa';
     if (/devops|sre|cloud\s*engineer|kubernetes/i.test(t)) return 'devops';
     if (/system\s*design|software\s*architect/i.test(t)) return 'system_design';
+    // Science domains
+    if (/chemist|chemistry|organic\s*chem|analytical\s*chem|pharma|pharmacist|formulation|qc\s*chem|qa\s*chem/i.test(t)) return 'chemistry';
+    if (/physicist|physics|quantum|optics|condensed\s*matter|nuclear\s*phys|astrophys/i.test(t)) return 'physics';
+    if (/biologist|biology|biotech|microbiol|molecular\s*biol|genetic|bioinformat|life\s*science/i.test(t)) return 'biology';
+    if (/research\s*scientist|lab\s*scientist|scientific\s*officer|r&d\s*scientist|lab\s*technician|research\s*associate/i.test(t)) return 'science';
+    if (/mechanical\s*engineer|civil\s*engineer|electrical\s*engineer|chemical\s*engineer|process\s*engineer/i.test(t)) return 'engineering';
+    if (/finance|accountant|auditor|financial\s*analyst|cfa|chartered\s*account/i.test(t)) return 'finance';
+    if (/marketing|digital\s*market|seo|brand\s*manager|content\s*market/i.test(t)) return 'marketing';
     return null;
   }
 
@@ -42,10 +50,20 @@
     const fromResume = matchDomain(resume && resume.currentRole);
     if (fromResume) return fromResume;
 
-    // 5) Soft fallback from JD skills only if clear
-    const skills = ((job && job.skills) || []).join(' ').toLowerCase();
+    // 5) Soft fallback from JD + resume skills
+    const jobSkills = ((job && job.skills) || []).join(' ').toLowerCase();
+    const resumeSkills = (
+      ((resume && resume.skills && resume.skills.technical) || [])
+        .concat((resume && resume.skills && resume.skills.soft) || [])
+        .concat((resume && resume.competencies) || [])
+    ).join(' ').toLowerCase();
+    const skills = jobSkills + ' ' + resumeSkills;
     if (/excel|sql|tableau|power bi|python|statistics|dashboard/i.test(skills) && !/react|html|css/i.test(skills)) return 'data';
     if (/react|html|css|javascript/i.test(skills) && !/sql|tableau|excel/i.test(skills)) return 'frontend';
+    if (/hplc|nmr|chromatograph|titration|organic chemistry|analytical chemistry|glp|spectroscopy/i.test(skills)) return 'chemistry';
+    if (/quantum|optics|thermodynamics|electromagnetism|condensed matter|nuclear phys/i.test(skills)) return 'physics';
+    if (/pcr|elisa|cell culture|western blot|microbiology|molecular biology|crispr/i.test(skills)) return 'biology';
+    if (/lab safety|method validation|research methodology|scientific writing/i.test(skills)) return 'science';
 
     return 'general';
   }
@@ -273,6 +291,165 @@
       ],
       practical: [
         'Walk me through how you would approach an unfamiliar problem at work.'
+      ],
+      coding: []
+    },
+    chemistry: {
+      basic: [
+        'Explain the difference between organic and inorganic chemistry with an example from your work or studies.',
+        'What is the principle behind HPLC and when would you choose it over GC?',
+        'How do you ensure accuracy and precision in volumetric analysis / titration?',
+        'What safety practices do you follow when handling hazardous chemicals in the lab?',
+        'Explain pH, buffer solutions, and why they matter in analytical work.'
+      ],
+      intermediate: [
+        'Describe a method validation you performed or studied — what parameters did you check?',
+        'How would you troubleshoot a baseline drift or unexpected peak in a chromatogram?',
+        'Explain the role of spectroscopy (UV-Vis, IR, or NMR) in structure elucidation or purity checks.',
+        'What is GLP / GMP and how have you applied it in a lab or production setting?',
+        'How do you prepare and standardize a primary standard solution?'
+      ],
+      advanced: [
+        'Design a simple stability study protocol for a drug substance or intermediate.',
+        'How would you investigate an out-of-specification (OOS) result in QC?',
+        'Compare two analytical techniques for quantifying an impurity and justify your choice.',
+        'Describe a process chemistry challenge (yield, selectivity, scale-up) and how you approached it.'
+      ],
+      practical: [
+        'Walk me through how you would develop a method to quantify an unknown impurity in a bulk sample.',
+        'A reaction is not going to completion — what systematic steps would you take to diagnose it?'
+      ],
+      coding: []
+    },
+    physics: {
+      basic: [
+        'Explain Newton\'s laws with a practical example from an experiment or real system.',
+        'What is the difference between classical and quantum mechanics, and when does each apply?',
+        'Describe how you would measure a physical quantity (e.g. resistance, frequency, intensity) and estimate uncertainty.',
+        'What is conservation of energy / momentum, and how have you used it in a problem or experiment?'
+      ],
+      intermediate: [
+        'Explain the working principle of an instrument you have used (spectrometer, oscilloscope, interferometer, etc.).',
+        'How do you handle and reduce systematic and random errors in experimental physics?',
+        'Describe a data analysis or curve-fitting task you performed on experimental results.',
+        'What is the significance of wave-particle duality or the uncertainty principle in modern physics applications?'
+      ],
+      advanced: [
+        'Discuss a research or project problem you solved using modeling, simulation, or analytical methods.',
+        'How would you design an experiment to test a hypothesis in your area of physics?',
+        'Explain a concept from solid-state, optics, nuclear, or condensed-matter physics relevant to your experience.'
+      ],
+      practical: [
+        'An experimental setup is giving noisy or inconsistent readings — how do you systematically debug it?',
+        'Walk me through analyzing a dataset from a physics experiment and drawing a conclusion.'
+      ],
+      coding: []
+    },
+    biology: {
+      basic: [
+        'Explain the central dogma of molecular biology and why it matters in the lab.',
+        'What is PCR and what are the key steps and controls you use?',
+        'Describe aseptic technique and why it is critical in cell culture or microbiology.',
+        'What is the difference between prokaryotic and eukaryotic cells in practical lab terms?'
+      ],
+      intermediate: [
+        'How do you design primers or choose antibodies for an experiment (PCR, ELISA, Western blot)?',
+        'Describe a cell-culture or microbial experiment you performed and how you interpreted the results.',
+        'What quality controls do you include in an ELISA, Western blot, or sequencing workflow?',
+        'Explain the principle of CRISPR or another gene-editing tool and a potential application.'
+      ],
+      advanced: [
+        'How would you troubleshoot a failed PCR or a Western blot with high background?',
+        'Design a simple experimental plan to test the effect of a compound on cell viability or gene expression.',
+        'Discuss bioinformatics or statistical analysis you have applied to biological data.'
+      ],
+      practical: [
+        'Contamination appears in your cell culture — what steps do you take immediately and how do you prevent recurrence?',
+        'Walk me through preparing a sample for sequencing or proteomics analysis.'
+      ],
+      coding: []
+    },
+    science: {
+      basic: [
+        'Describe the scientific method and how you apply it in your day-to-day work or research.',
+        'What laboratory instruments or techniques are you most comfortable with, and why?',
+        'How do you maintain lab notebooks or electronic records for reproducibility?',
+        'Explain a core concept from your specialization (chemistry, physics, biology, or materials).'
+      ],
+      intermediate: [
+        'Describe a research or industrial project: objective, methods, results, and your specific contribution.',
+        'How do you ensure data integrity and follow SOPs or quality systems in the lab?',
+        'What statistical or analytical tools do you use to interpret experimental data?',
+        'How do you stay current with literature and new techniques in your field?'
+      ],
+      advanced: [
+        'Design a high-level plan for a new experiment or process improvement in your domain.',
+        'How would you handle conflicting data or an unexpected result that challenges your hypothesis?',
+        'Discuss a time you improved a method, reduced cost, or increased throughput in the lab.'
+      ],
+      practical: [
+        'Walk me through troubleshooting an instrument or method that suddenly stopped working correctly.',
+        'How would you transfer a lab-scale method to a larger or production scale?'
+      ],
+      coding: []
+    },
+    engineering: {
+      basic: [
+        'Explain a fundamental principle from your engineering discipline that you use regularly.',
+        'What CAD, simulation, or calculation tools do you use, and for what tasks?',
+        'How do you approach safety and risk assessment in design or process work?'
+      ],
+      intermediate: [
+        'Describe a design or process problem you solved and the trade-offs you considered.',
+        'How do you validate a design or process against specifications or standards?',
+        'Explain how you collaborate with cross-functional teams (production, quality, R&D).'
+      ],
+      advanced: [
+        'Walk me through optimizing a process or design for cost, performance, or reliability.',
+        'How would you root-cause a field or production failure related to your design/process?'
+      ],
+      practical: [
+        'A prototype or pilot run is underperforming — how do you systematically investigate?'
+      ],
+      coding: []
+    },
+    finance: {
+      basic: [
+        'Explain the difference between financial and management accounting with an example.',
+        'What financial statements do you work with most, and what do you look for in them?',
+        'How do you approach budgeting or forecasting in your role?'
+      ],
+      intermediate: [
+        'Describe a variance analysis or cost-control exercise you performed.',
+        'How do you ensure compliance with accounting standards or regulatory requirements?',
+        'Explain a financial model or ratio analysis you have built or used for decision-making.'
+      ],
+      advanced: [
+        'How would you evaluate the financial impact of a new project or investment?',
+        'Discuss a time you identified a risk or opportunity through financial analysis.'
+      ],
+      practical: [
+        'Walk me through preparing a month-end close or a key report for management.'
+      ],
+      coding: []
+    },
+    marketing: {
+      basic: [
+        'Explain the difference between brand marketing and performance marketing.',
+        'What metrics do you track for a campaign, and why those?',
+        'How do you define a target audience and value proposition?'
+      ],
+      intermediate: [
+        'Describe a campaign you planned or executed: goals, channels, results, and learnings.',
+        'How do you use data (analytics, A/B tests) to improve marketing performance?',
+        'Explain SEO or content strategy elements you have applied.'
+      ],
+      advanced: [
+        'How would you allocate a limited budget across channels to maximize ROI?',
+        'Discuss a go-to-market or positioning challenge you solved.'
+      ],
+      practical: [
+        'A campaign is underperforming — how do you diagnose and course-correct?'
       ],
       coding: []
     }
@@ -511,6 +688,71 @@
     testing: [
       'How do you approach testing (unit, integration, manual)? Give an example from a project.',
       'Describe a bug you found and how you isolated and fixed it.'
+    ],
+    // Science / Chemistry / Physics / Biology
+    hplc: [
+      'Explain the principle of HPLC and how you would develop a method for a new analyte.',
+      'How do you troubleshoot peak tailing or baseline noise in HPLC?'
+    ],
+    nmr: [
+      'How do you interpret a basic 1H NMR spectrum to confirm a structure?',
+      'When would you choose NMR over other spectroscopic techniques?'
+    ],
+    chromatography: [
+      'Compare HPLC and GC — when would you use each?',
+      'How do you select a stationary phase and mobile phase for a separation?'
+    ],
+    spectroscopy: [
+      'Describe how you use UV-Vis or IR spectroscopy in your work and what information you extract.',
+      'How do you ensure calibration and accuracy in spectroscopic measurements?'
+    ],
+    titration: [
+      'Walk me through performing and standardizing a titration. How do you minimize error?',
+      'When is potentiometric titration preferred over indicator-based titration?'
+    ],
+    'organic chemistry': [
+      'Describe a multi-step organic synthesis or reaction you performed and the purification steps.',
+      'How do you monitor reaction progress and confirm product identity?'
+    ],
+    'analytical chemistry': [
+      'Explain method validation parameters (specificity, linearity, accuracy, precision, LOD/LOQ).',
+      'How would you investigate an out-of-specification result in an analytical test?'
+    ],
+    pcr: [
+      'Explain the steps of PCR and the controls you include to ensure reliability.',
+      'How do you troubleshoot a PCR that shows no bands or non-specific products?'
+    ],
+    'cell culture': [
+      'Describe your experience with cell culture — lines used, media, and contamination control.',
+      'How do you maintain aseptic technique and detect mycoplasma or other contamination?'
+    ],
+    'western blot': [
+      'Walk me through a Western blot workflow and how you ensure specificity and quantification.',
+      'What causes high background or weak signal, and how do you fix it?'
+    ],
+    thermodynamics: [
+      'Explain a thermodynamics concept (e.g. enthalpy, entropy, equilibrium) with a practical example from your work or studies.',
+      'How have you applied thermodynamic principles in an experiment or design?'
+    ],
+    'quantum mechanics': [
+      'Explain a quantum concept relevant to your work (e.g. energy levels, tunneling) in simple terms.',
+      'How does quantum mechanics influence an experimental technique you use?'
+    ],
+    matlab: [
+      'Describe a data analysis or simulation task you performed in MATLAB.',
+      'How do you structure scripts for reproducible scientific analysis?'
+    ],
+    'data analysis': [
+      'How do you clean, visualize, and draw conclusions from experimental data?',
+      'What statistical tests or error analysis methods do you use routinely?'
+    ],
+    'lab safety': [
+      'Describe the lab safety practices and PPE you follow for the chemicals or equipment you use.',
+      'How would you respond to a chemical spill or equipment malfunction in the lab?'
+    ],
+    'method validation': [
+      'Walk me through validating an analytical or process method — which parameters and acceptance criteria?',
+      'How do you document and transfer a validated method to another lab or production?'
     ]
   };
 
@@ -535,6 +777,23 @@
     if (/aws|azure|gcp|cloud/.test(n)) return 'aws';
     if (/\bgit\b|github|gitlab/.test(n)) return 'git';
     if (/test|qa|selenium|jest|cypress/.test(n)) return 'testing';
+    // Science
+    if (/\bhplc\b/.test(n)) return 'hplc';
+    if (/\bnmr\b/.test(n)) return 'nmr';
+    if (/chromatograph/.test(n)) return 'chromatography';
+    if (/spectroscop/.test(n)) return 'spectroscopy';
+    if (/titration/.test(n)) return 'titration';
+    if (/organic\s*chem/.test(n)) return 'organic chemistry';
+    if (/analytical\s*chem/.test(n)) return 'analytical chemistry';
+    if (/\bpcr\b/.test(n)) return 'pcr';
+    if (/cell\s*culture/.test(n)) return 'cell culture';
+    if (/western\s*blot/.test(n)) return 'western blot';
+    if (/thermodynamic/.test(n)) return 'thermodynamics';
+    if (/quantum/.test(n)) return 'quantum mechanics';
+    if (/matlab/.test(n)) return 'matlab';
+    if (/data\s*analysis|statistical\s*analysis/.test(n)) return 'data analysis';
+    if (/lab\s*safety|ehs|glp|gmp/.test(n)) return 'lab safety';
+    if (/method\s*validation/.test(n)) return 'method validation';
     return n.split(' ')[0] || n;
   }
 
@@ -567,7 +826,9 @@
       .concat(job && job.preferredSkills || []);
     const desc = String((job && (job.description || job.raw_text)) || '').toLowerCase();
     const tokens = ['sql', 'excel', 'power bi', 'tableau', 'python', 'javascript', 'react', 'html', 'css',
-      'java', 'node', 'aws', 'git', 'api', 'rest', 'pandas', 'dax', 'pivot'];
+      'java', 'node', 'aws', 'git', 'api', 'rest', 'pandas', 'dax', 'pivot',
+      'hplc', 'nmr', 'gc-ms', 'chromatography', 'spectroscopy', 'titration', 'pcr', 'elisa',
+      'western blot', 'cell culture', 'matlab', 'labview', 'glp', 'gmp', 'method validation'];
     tokens.forEach(function (t) { if (desc.indexOf(t) !== -1) raw.push(t); });
     const seen = {};
     const out = [];

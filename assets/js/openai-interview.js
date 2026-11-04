@@ -282,14 +282,19 @@
       'You are a senior hiring manager running a REAL interview for the position: "' + position + '".',
       'Write the exact questions you would ask THIS candidate, using ONLY facts from the CANDIDATE RESUME and JOB DESCRIPTION below.',
       '',
+      'DOMAIN FIRST',
+      'Detect the candidate\'s and role\'s domain from the resume + JD (e.g. software/IT, chemistry, physics, biology, research science, mechanical/chemical engineering, finance, marketing, teaching, HR, general).',
+      'ALL questions must stay strictly inside that domain. Never ask software/coding questions for a chemistry, physics, biology, or non-IT candidate. Never ask lab/chemistry questions for a pure software role.',
+      'For science roles ask about techniques, instruments, methods, data interpretation, safety, and projects actually listed. For IT roles ask about tools, architecture, debugging, and projects listed.',
+      '',
       'HARD RULES',
       '1. Every question must be relevant to the target position "' + position + '". Skip resume skills that are irrelevant to that position.',
       '2. Structure (in this order, adapt to the count): Q1 intro tailored to the role; then 1-2 questions on a REAL job from the resume (name the company and role); then ' +
-        (nProj ? ('questions on ' + nProj + ' DIFFERENT resume projects — name each project and mention its tech/what it did, ask about design decisions, challenges, trade-offs, your own contribution; ') : 'no project questions (resume lists none); ') +
+        (nProj ? ('questions on ' + nProj + ' DIFFERENT resume projects — name each project and mention its techniques/tools/what it did, ask about decisions, challenges, trade-offs, your own contribution; ') : 'no project questions (resume lists none); ') +
         'then practical skill questions; then 1 scenario from a JD responsibility; then 1 behavioral (STAR) tied to something in the resume; then motivation; last = closing.',
-      '3. Skill questions: pick skills listed on BOTH resume and JD first, then JD-only skills (ask as a "how would you approach / how quickly could you learn" gap question), then remaining resume skills relevant to the role. ONE question per skill. Each must be a practical, specific question about that skill (a real task, debugging, design choice, trade-off) — not just "What is X?".',
+      '3. Skill questions: pick skills listed on BOTH resume and JD first, then JD-only skills (ask as a "how would you approach / how quickly could you learn" gap question), then remaining resume skills relevant to the role. ONE question per skill. Each must be a practical, specific question about that skill (a real task, troubleshooting, design choice, trade-off, method choice) — not just "What is X?".',
       '4. Do NOT mention any project, company, tool or skill that is not in the resume or job description. Do not invent facts about the candidate.',
-      '5. For non-technical roles do NOT force coding or tools the role does not use.',
+      '5. For non-IT / non-software roles do NOT force coding, algorithms, or software tools the role does not use. For science/engineering use domain-appropriate depth.',
       '6. Difficulty "' + difficulty + '": ' + (/hard/i.test(difficulty) ? 'deep, trade-off and edge-case questions' : /easy/i.test(difficulty) ? 'fundamentals and simple practical questions' : 'practical, intermediate depth') + '. Style: ' + style + '. Language: ' + language + '.',
       '7. NEVER repeat or paraphrase any previously asked question if a list is provided.',
       '8. Each question is ONE clear question (max 2 sentences). No numbering, no multi-part lists.',

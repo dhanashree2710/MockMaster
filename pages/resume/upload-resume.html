@@ -63,8 +63,8 @@
             <div class="upload-icon"><i class="bi bi-file-earmark-arrow-up"></i></div>
             <h5 class="fw-bold mb-1">Drag & Drop Resume</h5>
             <p class="text-muted small mb-3">or click to browse files</p>
-            <span class="badge-app badge-primary">PDF / DOC / DOCX</span>
-            <input type="file" id="resumeFile" accept=".pdf,.doc,.docx" hidden>
+            <span class="badge-app badge-primary">PDF or DOCX (text-based)</span>
+            <input type="file" id="resumeFile" accept=".pdf,.docx,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" hidden>
           </div>
 
           <div id="uploadedInfo" class="d-none mt-4">
@@ -144,6 +144,15 @@
     input.addEventListener('change', () => { if (input.files[0]) handleFile(input.files[0]); });
 
     function handleFile(file) {
+      const name = (file.name || '').toLowerCase();
+      const ok = name.endsWith('.pdf') || name.endsWith('.docx') ||
+        (file.type || '') === 'application/pdf' ||
+        (file.type || '') === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+      if (!ok) {
+        if (window.Utils) Utils.showToast('Please upload a PDF or DOCX file (text-based, not scanned). Legacy .doc is not supported.', 'warning');
+        else alert('Please upload a PDF or DOCX file. Legacy .doc is not supported.');
+        return;
+      }
       document.getElementById('fileName').textContent = file.name;
       zone.classList.add('d-none');
       uploadedInfo.classList.remove('d-none');
@@ -177,9 +186,12 @@
       let parsed = null;
       try {
         if (window.ResumeParser) parsed = await ResumeParser.parseResumeFile(file);
-      } catch (err) { console.warn(err); }
+      } catch (err) {
+        console.warn(err);
+        if (window.Utils) Utils.showToast((err && err.message) || 'Could not read resume file', 'danger');
+      }
 
-      // Prefer real extracted data — do NOT fill with John Doe mock when parse succeeds
+      // Prefer real extracted data — do NOT fill with mock when parse succeeds
       let data;
       if (parsed && parsed.extractedFromFile && (parsed.rawTextLength || 0) > 30) {
         data = Object.assign({}, parsed, {
@@ -187,6 +199,7 @@
           fileSize: file.size,
           uploadedAt: new Date().toISOString()
         });
+        if (window.Utils) Utils.showToast('Resume parsed successfully — skills and experience extracted', 'success');
       } else if (parsed) {
         data = Object.assign({}, parsed, {
           fileName: file.name,
@@ -194,6 +207,7 @@
           uploadedAt: new Date().toISOString(),
           extractionNote: parsed.extractionNote || 'Limited data extracted from file.'
         });
+        if (window.Utils) Utils.showToast(data.extractionNote || 'Limited data extracted. Prefer text-based PDF or DOCX.', 'warning');
       } else {
         data = {
           name: file.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '),
@@ -205,8 +219,9 @@
           fileName: file.name, fileSize: file.size,
           uploadedAt: new Date().toISOString(),
           extractedFromFile: false,
-          extractionNote: 'Parser unavailable. Please try PDF or DOCX.'
+          extractionNote: 'Parser unavailable. Please upload a text-based PDF or DOCX.'
         };
+        if (window.Utils) Utils.showToast(data.extractionNote, 'danger');
       }
       console.info('[Upload] saved resume profile:', data.name, data.email, (data.skills && data.skills.technical) || []);
       Utils.setStored(STORAGE_KEYS.resume, data);
