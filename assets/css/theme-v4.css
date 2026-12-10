@@ -229,3 +229,7 @@ a.card-app:hover, .card-app.hoverable:hover, .stat-card:hover, .card-app.clickab
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
   .mm-reveal { opacity: 1; transform: none; }
 }
+
+/* Footer credit link */
+a.designer-name { color: var(--accent); font-weight: 700; text-decoration: none; transition: color var(--transition); }
+a.designer-name:hover, a.designer-name:focus-visible { color: var(--secondary); text-decoration: underline; text-underline-offset: 3px; }
