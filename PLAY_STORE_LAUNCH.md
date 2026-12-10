@@ -21,7 +21,7 @@ Everything that can be done in code is done. The steps below need **your** accou
 | Packaging | none | `twa/` Bubblewrap config, `assetlinks.json`, `_headers` (CSP etc.), `.nojekyll` |
 
 ## STEP 1 — Supabase (≈15 min)
-1. SQL Editor → paste & run all of `supabase/schema.sql` (read its top comment first).
+1. SQL Editor → paste & run all of `supabase/MIGRATION_2026_12_launch.sql` (existing project) — or `schema.sql` then the migration on a new project. Then set up SMTP + the reset e-mail template (SUPABASE_SETUP.md §2b).
    Check the final policy list: **none for role `anon`**.
 2. Authentication → follow the table in `SUPABASE_SETUP.md` (Site URL, Redirect URLs).
 3. If this project also hosts another app (your pasted schema had `profiles`, `courses`,

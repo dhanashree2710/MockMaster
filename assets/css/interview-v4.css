@@ -1,0 +1,157 @@
+/* AI interview screen — v4 */
+html.iv, html.iv body { height: 100%; }
+body.iv-page {
+  margin: 0; font-family: var(--font-sans); background: var(--background); color: var(--text);
+  display: flex; flex-direction: column; height: 100vh; height: 100dvh; overflow: hidden;
+}
+.iv-top {
+  flex: 0 0 auto; display: flex; align-items: center; gap: .75rem; padding: .6rem 1rem;
+  padding-top: max(.6rem, env(safe-area-inset-top)); background: var(--surface); border-bottom: 1px solid var(--border);
+}
+.iv-brand { display: flex; align-items: center; gap: .5rem; font-weight: 800; color: var(--text); text-decoration: none; letter-spacing: -.01em; }
+.iv-brand img { width: 30px; height: 30px; border-radius: 8px; object-fit: contain; }
+.iv-top .spacer { flex: 1; }
+.iv-timer { font-variant-numeric: tabular-nums; font-weight: 700; font-size: .9rem; color: var(--text-muted); background: var(--surface-sunken); padding: .3rem .6rem; border-radius: var(--radius-full); }
+.iv-end { border: 1px solid var(--border-strong); background: transparent; color: var(--danger); font: inherit; font-weight: 600; font-size: .85rem; padding: .4rem .8rem; border-radius: var(--radius-full); cursor: pointer; }
+.iv-end:hover { background: var(--danger-bg); }
+.iv-progress { flex: 0 0 auto; height: 4px; background: var(--border); }
+.iv-progress > div { height: 100%; width: 0; background: var(--primary); transition: width .4s ease; }
+
+.iv-body { flex: 1 1 auto; display: flex; min-height: 0; }
+.iv-side { width: 280px; flex: 0 0 auto; border-right: 1px solid var(--border); background: var(--surface); padding: 1.25rem; overflow-y: auto; display: none; }
+@media (min-width: 992px) { .iv-side { display: block; } }
+.iv-avatar { width: 64px; height: 64px; border-radius: 20px; background: var(--primary); color: #fff; display: grid; place-items: center; font-size: 1.8rem; margin-bottom: .75rem; }
+[data-theme="dark"] .iv-avatar { color: var(--text-inverse); }
+.iv-side h2 { font-size: 1.05rem; margin: 0 0 .15rem; }
+.iv-status { display: inline-flex; align-items: center; gap: .4rem; font-size: .8rem; font-weight: 600; color: var(--success); background: var(--success-bg); padding: .2rem .6rem; border-radius: var(--radius-full); margin: .4rem 0 1rem; }
+.iv-status .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.iv-status.speaking .dot { animation: ivPulse 1s infinite; }
+@keyframes ivPulse { 50% { opacity: .25; } }
+.iv-meta { list-style: none; padding: 0; margin: 0 0 1rem; font-size: .86rem; }
+.iv-meta li { display: flex; justify-content: space-between; gap: .75rem; padding: .45rem 0; border-bottom: 1px dashed var(--border); }
+.iv-meta li span:first-child { color: var(--text-muted); }
+.iv-meta li span:last-child { font-weight: 600; text-align: right; }
+.iv-tips { font-size: .84rem; color: var(--text-muted); padding-left: 1.1rem; margin: 0; line-height: 1.6; }
+
+.iv-main { flex: 1 1 auto; display: flex; flex-direction: column; min-width: 0; }
+.iv-qbar { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .55rem 1rem; font-size: .82rem; color: var(--text-muted); }
+.iv-qbar strong { color: var(--text); }
+.iv-chip { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: var(--primary); background: var(--primary-tint); padding: .15rem .5rem; border-radius: var(--radius-full); }
+.iv-msgs { flex: 1 1 auto; overflow-y: auto; padding: .5rem 1rem 1rem; scroll-behavior: smooth; -webkit-overflow-scrolling: touch; }
+.iv-msg { display: flex; gap: .6rem; margin: .7rem 0; max-width: 820px; }
+.iv-msg .av { flex: 0 0 auto; width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; font-size: 1rem; background: var(--primary-tint); color: var(--primary); }
+.iv-msg .bub { padding: .75rem .95rem; border-radius: 16px; line-height: 1.55; font-size: .97rem; background: var(--surface); border: 1px solid var(--border); white-space: pre-wrap; overflow-wrap: anywhere; }
+.iv-msg.ai .bub { border-top-left-radius: 6px; }
+.iv-msg.q .bub { font-weight: 600; font-size: 1.02rem; border-color: var(--primary); box-shadow: var(--shadow); }
+.iv-msg.note .bub { background: var(--accent-soft); border-color: transparent; font-size: .92rem; }
+.iv-msg.note .av { background: var(--accent-soft); color: var(--warning); }
+.iv-msg.sys .bub { background: transparent; border: 0; color: var(--text-muted); font-size: .85rem; padding: .25rem 0; }
+.iv-msg.sys .av { visibility: hidden; }
+.iv-msg.user { margin-left: auto; flex-direction: row-reverse; }
+.iv-msg.user .av { background: var(--surface-sunken); color: var(--text-muted); }
+.iv-msg.user .bub { background: var(--primary); border-color: var(--primary); color: #fff; border-top-right-radius: 6px; }
+[data-theme="dark"] .iv-msg.user .bub { color: var(--text-inverse); }
+.iv-msg .tag { display: block; font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; opacity: .7; margin-bottom: .2rem; }
+.iv-typing { display: inline-flex; gap: 4px; }
+.iv-typing i { width: 6px; height: 6px; border-radius: 50%; background: var(--text-subtle); animation: ivPulse 1s infinite; }
+.iv-typing i:nth-child(2) { animation-delay: .15s; } .iv-typing i:nth-child(3) { animation-delay: .3s; }
+
+.iv-compose { flex: 0 0 auto; border-top: 1px solid var(--border); background: var(--surface); padding: .6rem .8rem; padding-bottom: max(.6rem, env(safe-area-inset-bottom)); }
+.iv-helpers { display: flex; gap: .45rem; overflow-x: auto; padding-bottom: .5rem; scrollbar-width: none; }
+.iv-helpers::-webkit-scrollbar { display: none; }
+.iv-help { flex: 0 0 auto; display: inline-flex; align-items: center; gap: .35rem; border: 1px solid var(--border-strong); background: var(--surface); color: var(--text); font: inherit; font-size: .85rem; font-weight: 600; padding: .4rem .75rem; border-radius: var(--radius-full); cursor: pointer; }
+.iv-help:hover:not(:disabled) { border-color: var(--primary); color: var(--primary); }
+.iv-help.explain { border-color: var(--accent); background: var(--accent-soft); }
+.iv-help:disabled { opacity: .45; cursor: default; }
+.iv-row { display: flex; align-items: flex-end; gap: .5rem; }
+.iv-input { flex: 1; resize: none; min-height: 48px; max-height: 40vh; border: 1.5px solid var(--border-strong); border-radius: 16px; padding: .7rem .9rem; font: inherit; font-size: 1rem; line-height: 1.45; background: var(--surface); color: var(--text); }
+.iv-input:focus { outline: none; border-color: var(--primary); box-shadow: var(--ring); }
+.iv-mic, .iv-send { flex: 0 0 auto; width: 48px; height: 48px; border-radius: 50%; border: 0; display: grid; place-items: center; font-size: 1.25rem; cursor: pointer; transition: var(--transition); }
+.iv-mic { background: var(--surface-sunken); color: var(--text); }
+.iv-mic.rec { background: var(--danger); color: #fff; box-shadow: 0 0 0 6px var(--danger-bg); animation: ivPulse 1.2s infinite; }
+.iv-send { background: var(--primary); color: #fff; }
+[data-theme="dark"] .iv-send { color: var(--text-inverse); }
+.iv-send:disabled { opacity: .4; cursor: default; }
+
+.iv-overlay { position: fixed; inset: 0; z-index: 50; background: rgb(15 23 20 / .72); display: grid; place-items: center; padding: 1.5rem; color: #fff; text-align: center; }
+.iv-overlay .box { max-width: 340px; }
+.iv-overlay .spin { width: 44px; height: 44px; border: 4px solid rgb(255 255 255 / .25); border-top-color: #fff; border-radius: 50%; margin: 0 auto 1rem; animation: ivSpin .9s linear infinite; }
+@keyframes ivSpin { to { transform: rotate(360deg); } }
+.iv-overlay p { margin: 0; font-weight: 600; }
+.iv-overlay small { display: block; margin-top: .4rem; opacity: .75; }
+.hidden { display: none !important; }
+[dir="rtl"] .iv-msg.user { margin-left: 0; margin-right: auto; }
+
+/* ================= v5 "Aurora" effects ================= */
+body.iv-page { background: var(--background); position: relative; isolation: isolate; }
+body.iv-page::before {
+  content: ''; position: fixed; inset: -20%; z-index: -1; pointer-events: none; filter: blur(60px);
+  background: radial-gradient(40% 35% at 85% 10%, var(--aurora-1), transparent 70%),
+              radial-gradient(35% 30% at 10% 90%, var(--aurora-2), transparent 70%),
+              radial-gradient(30% 25% at 60% 60%, var(--aurora-3), transparent 70%);
+  animation: ivAurora 20s ease-in-out infinite alternate;
+}
+@keyframes ivAurora { to { transform: translate(-4%, 3%) rotate(8deg) scale(1.05); } }
+.iv-top { background: var(--glass); backdrop-filter: saturate(1.6) blur(16px); -webkit-backdrop-filter: saturate(1.6) blur(16px); }
+.iv-brand img { background: #fff; padding: 2px; box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary) 25%, transparent); }
+.iv-timer { background: var(--primary-tint); color: var(--primary); }
+.iv-end { border-color: color-mix(in srgb, var(--danger) 45%, transparent); transition: var(--transition); }
+.iv-end:hover { background: var(--danger); color: #fff; }
+.iv-progress { background: color-mix(in srgb, var(--border) 70%, transparent); height: 5px; }
+.iv-progress > div { background: var(--gradient-primary); background-size: 200% 100%; animation: ivSlide 3s linear infinite; border-radius: 0 6px 6px 0; box-shadow: 0 0 12px color-mix(in srgb, var(--primary) 60%, transparent); transition: width .6s var(--ease-out); }
+@keyframes ivSlide { to { background-position: 200% 0; } }
+.iv-side { background: var(--glass); backdrop-filter: blur(14px); }
+
+/* Interviewer orb */
+.iv-avatar { position: relative; background: var(--gradient-primary); border-radius: 50%; box-shadow: var(--shadow-glow); color: #fff; }
+.iv-avatar::before, .iv-avatar::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--primary) 40%, transparent); opacity: 0; }
+body.is-speaking .iv-avatar::before { animation: ivWave 1.6s ease-out infinite; }
+body.is-speaking .iv-avatar::after { animation: ivWave 1.6s ease-out .55s infinite; }
+@keyframes ivWave { 0% { transform: scale(.9); opacity: .9; } 100% { transform: scale(1.5); opacity: 0; } }
+.iv-status { background: var(--primary-tint); color: var(--primary); }
+.iv-status.speaking { background: var(--secondary-tint); color: var(--secondary); }
+
+/* Chat bubbles */
+.iv-msg { animation: ivIn .45s var(--ease-spring) both; }
+.iv-msg.user { animation-name: ivInR; }
+@keyframes ivIn { from { opacity: 0; transform: translate(-10px, 10px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes ivInR { from { opacity: 0; transform: translate(10px, 10px) scale(.97); } to { opacity: 1; transform: none; } }
+.iv-msg .av { background: var(--gradient-primary); color: #fff; box-shadow: var(--shadow-sm); }
+.iv-msg .bub { background: color-mix(in srgb, var(--surface) 94%, transparent); box-shadow: var(--shadow-sm); }
+.iv-msg.q .bub {
+  border: 2px solid transparent;
+  background: linear-gradient(var(--surface), var(--surface)) padding-box, var(--gradient-primary) border-box;
+  box-shadow: var(--shadow-glow);
+}
+.iv-msg.note .bub { background: linear-gradient(135deg, var(--accent-soft), color-mix(in srgb, var(--sun) 18%, var(--surface))); }
+.iv-msg.note .av { background: var(--gradient-warm); color: #fff; animation: ivGlow 2.4s ease-in-out infinite; }
+@keyframes ivGlow { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 25%, transparent); } }
+.iv-msg.user .bub { background: var(--gradient-primary); border-color: transparent; color: #fff; box-shadow: var(--shadow-glow-violet); }
+.iv-msg.user .av { background: var(--surface-sunken); color: var(--text-muted); }
+[data-theme="dark"] .iv-msg.user .bub { color: #06121A; }
+.iv-chip { background: var(--secondary-tint); color: var(--secondary); }
+
+/* Composer */
+.iv-compose { background: var(--glass); backdrop-filter: saturate(1.6) blur(16px); -webkit-backdrop-filter: saturate(1.6) blur(16px); }
+.iv-help { position: relative; overflow: hidden; transition: transform .3s var(--ease-spring), border-color var(--transition), color var(--transition), box-shadow var(--transition); }
+.iv-help:hover:not(:disabled) { transform: translateY(-2px); box-shadow: var(--shadow); }
+.iv-help.explain { border-color: transparent; background: var(--gradient-warm); color: #fff; box-shadow: 0 6px 18px -6px color-mix(in srgb, var(--accent) 70%, transparent); }
+.iv-help.explain:hover:not(:disabled) { color: #fff; border-color: transparent; }
+.iv-help.explain i { animation: ivBulb 2.8s ease-in-out infinite; }
+@keyframes ivBulb { 0%, 80%, 100% { transform: none; } 88% { transform: rotate(-14deg) scale(1.15); } 94% { transform: rotate(10deg); } }
+.iv-input { transition: border-color var(--transition), box-shadow var(--transition); }
+.iv-send { background: var(--gradient-primary); box-shadow: var(--shadow-glow); transition: transform .3s var(--ease-spring), box-shadow var(--transition); position: relative; overflow: hidden; }
+.iv-send:not(:disabled):hover { transform: scale(1.08) rotate(-8deg); box-shadow: var(--shadow-glow-violet); }
+.iv-send:disabled { box-shadow: none; }
+.iv-mic { position: relative; transition: transform .3s var(--ease-spring); }
+.iv-mic:hover { transform: scale(1.06); }
+.iv-mic.rec { background: var(--gradient-warm); animation: none; box-shadow: none; }
+.iv-mic.rec::before, .iv-mic.rec::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--accent); animation: ivWave 1.4s ease-out infinite; }
+.iv-mic.rec::after { animation-delay: .5s; }
+
+/* Overlay */
+.iv-overlay { background: radial-gradient(circle at 50% 40%, rgb(13 148 136 / .78), rgb(10 16 28 / .9)); backdrop-filter: blur(6px); }
+.iv-overlay .spin { border: 0; width: 64px; height: 64px; background: conic-gradient(from 0deg, transparent, #2DD4BF, #9F8CFF, #FF8A6B); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 6px), #000 calc(100% - 5px)); }
+.iv-overlay p { font-size: 1.05rem; animation: ivBreath 1.8s ease-in-out infinite; }
+@keyframes ivBreath { 50% { opacity: .65; } }
+@media (prefers-reduced-motion: reduce) { .iv-msg, .iv-overlay p, .iv-help.explain i, body.iv-page::before { animation: none !important; } }

@@ -2,7 +2,7 @@
  * Auth Guard — Login required popup + session helpers (Supabase / localStorage)
  */
 (function () {
-  const PUBLIC = ['index.html', 'login.html', 'register.html', 'privacy.html', 'delete-account.html', 'forgot-password.html', ''];
+  const PUBLIC = ['index.html', 'login.html', 'register.html', 'privacy.html', 'delete-account.html', 'forgot-password.html', 'reset-password.html', ''];
 
   function currentPage() {
     return (window.location.pathname.split('/').pop() || 'index.html').toLowerCase();
@@ -81,13 +81,13 @@
         }
         #loginRequiredModal .modal-icon {
           width: 64px; height: 64px; margin: 0 auto 1rem; border-radius: 50%;
-          background: linear-gradient(135deg, #9CB080, #2B5748);
+          background: linear-gradient(135deg, #2DD4BF, #0D9488);
           display: flex; align-items: center; justify-content: center;
           color: #fff; font-size: 1.6rem;
         }
         #loginRequiredModal h3 {
           font-family: Inter, system-ui, sans-serif;
-          font-size: 1.25rem; font-weight: 800; color: #273338; margin: 0 0 0.5rem;
+          font-size: 1.25rem; font-weight: 800; color: #13202B; margin: 0 0 0.5rem;
         }
         #loginRequiredModal p {
           font-family: Inter, system-ui, sans-serif;
@@ -95,10 +95,10 @@
         }
         #loginRequiredModal .btn-login {
           display: inline-block; padding: 0.75rem 1.5rem;
-          background: linear-gradient(135deg, #618764, #2B5748);
+          background: linear-gradient(135deg, #6D5DFC, #0D9488);
           color: #fff; border: none; border-radius: 12px;
           font-weight: 700; font-size: 0.925rem; text-decoration: none;
-          box-shadow: 0 4px 14px rgba(43, 87, 72, 0.35);
+          box-shadow: 0 4px 14px rgba(13, 148, 136, 0.35);
         }
         #loginRequiredModal .btn-close-modal {
           display: block; margin: 1rem auto 0; background: none; border: none;
@@ -158,8 +158,9 @@
       showLoginPopup();
     } else if (!PUBLIC.includes(page) && window.DB && typeof DB.verifySession === 'function') {
       DB.verifySession().then((ok) => {
-        // Only force login if we truly have no local session
-        if (ok === false && !isLoggedIn()) {
+        // No real Supabase session (e.g. an account from an old app build): sign in again so
+        // AI questions and cloud saving work. Offline, keep the local session.
+        if (ok === false && (!isLoggedIn() || navigator.onLine !== false)) {
           wipeLocal();
           showLoginPopup();
           return;

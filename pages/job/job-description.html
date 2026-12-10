@@ -4,7 +4,7 @@
   <script src="../../assets/js/safe-html.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#2B5748">
+  <meta name="theme-color" content="#0D9488">
   <title>Job Description — MockMaster</title>
   <link href="../../vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
   <link href="../../vendor/bootstrap-icons/font/bootstrap-icons.min.css" rel="stylesheet">
@@ -17,6 +17,7 @@
   <link rel="shortcut icon" href="../../assets/images/favicon.ico">
   <link rel="icon" type="image/png" href="../../assets/images/favicon.png">
   <link rel="apple-touch-icon" href="../../assets/images/apple-touch-icon.png">
+  <link href="../../assets/css/theme-v4.css" rel="stylesheet">
 </head>
 <body>
   <nav class="navbar-app">
@@ -111,6 +112,7 @@ Responsibilities: Build React apps, mentor juniors, improve performance..."></te
   <script src="../../assets/js/theme.js"></script>
   <script src="../../assets/js/utils.js"></script>
   <script src="../../assets/js/app.js"></script>
+  <script src="../../assets/js/streams.js"></script>
   <script>
     document.getElementById('jdZone')?.addEventListener('click', () => document.getElementById('jdFile').click());
 
@@ -153,6 +155,8 @@ Responsibilities: Build React apps, mentor juniors, improve performance..."></te
         'Excel','Power BI','Tableau','Looker','Pandas','NumPy','Machine Learning','Data Analysis','ETL',
         'Communication','Leadership','Mentoring','Stakeholder','A/B Testing','KPI','CRM','Salesforce'
       ];
+      // Every field's skills (physiotherapy, mechanical, accounting, nursing, …)
+      if (window.Streams) Streams.allSkills().forEach(k => { if (!skillDict.some(d => d.toLowerCase() === k.toLowerCase())) skillDict.push(k); });
       const foundSkills = [];
       skillDict.forEach(s => {
         const re = new RegExp('\\b' + s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/\s+/g, '\\s*') + '\\b', 'i');
@@ -188,6 +192,7 @@ Responsibilities: Build React apps, mentor juniors, improve performance..."></te
         requiredSkills: foundSkills.slice(0, 15),
         preferredSkills: foundSkills.slice(15, 25),
         responsibilities: responsibilities.slice(0, 12),
+        stream: window.Streams ? Streams.detect({ title: position, text: text }).id : undefined,
         description: text.slice(0, 4000),
         raw_text: text.slice(0, 6000),
         analyzedAt: new Date().toISOString()
@@ -220,8 +225,9 @@ Responsibilities: Build React apps, mentor juniors, improve performance..."></te
 
     document.getElementById('analyzeJobBtn').addEventListener('click', async () => {
       const raw = (document.getElementById('jdText')?.value || '').trim();
-      if (!raw || raw.length < 30) {
-        alert('Please paste a job description (at least a few lines) before analyzing.');
+      const words = raw.split(/\s+/).filter(Boolean).length;
+      if (!raw || raw.length < 80 || words < 15) {
+        Utils.showToast('Please paste the full job description (at least a few lines: role, duties and requirements).', 'warning', 4000);
         return;
       }
       document.getElementById('jobOverlay').classList.remove('d-none');
@@ -233,6 +239,7 @@ Responsibilities: Build React apps, mentor juniors, improve performance..."></te
           return;
         }
         Utils.setStored(STORAGE_KEYS.job, job);
+        try { localStorage.removeItem('mm_active_interview'); } catch (_) {}
         const resume = Utils.getStored(STORAGE_KEYS.resume);
         const match = computeMatch(job, resume);
         Utils.setStored(STORAGE_KEYS.match, match);
@@ -247,5 +254,6 @@ Responsibilities: Build React apps, mentor juniors, improve performance..."></te
   </script>
   <script src="../../assets/js/auth-guard.js"></script>
   <script src="../../assets/js/global-loader.js"></script>
+  <script src="../../assets/js/fx.js"></script>
 </body>
 </html>

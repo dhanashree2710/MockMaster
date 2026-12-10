@@ -4,7 +4,7 @@
   <script src="../assets/js/safe-html.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <meta name="theme-color" content="#2B5748">
+  <meta name="theme-color" content="#0D9488">
   <title>MOCKMASTER — Login & Sign Up</title>
 
   <link href="../vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
@@ -14,13 +14,13 @@
 
   <style>
     :root {
-      --sage: #9CB080;
-      --forest: #618764;
-      --deep: #2B5748;
-      --ink: #273338;
+      --sage: #2DD4BF;
+      --forest: #6D5DFC;
+      --deep: #0D9488;
+      --ink: #13202B;
       --white: #ffffff;
       --muted: #5c6b64;
-      --border: rgba(43, 87, 72, 0.14);
+      --border: rgba(13, 148, 136, 0.14);
       --glass: rgba(255, 255, 255, 0.97);
       --shadow: 0 32px 64px -16px rgba(39, 51, 56, 0.35);
       --radius: 28px;
@@ -63,8 +63,8 @@
       background:
         radial-gradient(ellipse 80% 60% at 12% 18%, rgba(156, 176, 128, 0.22) 0%, transparent 55%),
         radial-gradient(ellipse 70% 50% at 88% 82%, rgba(97, 135, 100, 0.18) 0%, transparent 50%),
-        radial-gradient(ellipse 50% 40% at 50% 50%, rgba(43, 87, 72, 0.55) 0%, transparent 70%),
-        linear-gradient(160deg, #273338 0%, #2B5748 100%);
+        radial-gradient(ellipse 50% 40% at 50% 50%, rgba(13, 148, 136, 0.55) 0%, transparent 70%),
+        linear-gradient(160deg, #13202B 0%, #0D9488 100%);
     }
 
     .bg-mesh::after {
@@ -311,7 +311,7 @@
       box-shadow: 0 0 0 3px rgba(192, 57, 43, 0.12);
     }
     .input-wrap input.is-valid {
-      border-color: #2B5748 !important;
+      border-color: #0D9488 !important;
     }
     .pwd-strength {
       margin-top: 0.4rem;
@@ -344,7 +344,7 @@
       color: #6b7c72;
     }
     .pwd-hints li { margin: 0.1rem 0; }
-    .pwd-hints li.ok { color: #2B5748; }
+    .pwd-hints li.ok { color: #0D9488; }
     .pwd-hints li.ok::before { content: "✓ "; }
     .pwd-hints li:not(.ok)::before { content: "○ "; opacity: 0.6; }
 
@@ -401,7 +401,7 @@
       position: relative;
       overflow: hidden;
       transition: transform 0.25s, box-shadow 0.25s;
-      box-shadow: 0 4px 16px rgba(43, 87, 72, 0.3);
+      box-shadow: 0 4px 16px rgba(13, 148, 136, 0.3);
     }
 
     .btn-cta::before {
@@ -419,7 +419,7 @@
 
     .btn-cta:hover {
       transform: translateY(-2px) scale(1.02);
-      box-shadow: 0 8px 28px rgba(43, 87, 72, 0.42);
+      box-shadow: 0 8px 28px rgba(13, 148, 136, 0.42);
     }
 
     .btn-cta:active { transform: scale(0.97); }
@@ -802,7 +802,7 @@
       align-items: center;
       justify-content: center;
       margin: 0 auto 1.15rem;
-      box-shadow: 0 12px 28px rgba(43, 87, 72, 0.3);
+      box-shadow: 0 12px 28px rgba(13, 148, 136, 0.3);
     }
 
     .success-card h3 {
@@ -1237,7 +1237,7 @@
               <a href="forgot-password.html" class="forgot" id="forgotLink">Forgot password?</a>
             </div>
 
-            <p class="auth-notice" id="loginNotice" role="status" style="display:none;font-size:0.85rem;color:#2B5748;background:#eaf3ee;border-radius:10px;padding:10px 12px;margin:0 0 12px;"></p>
+            <p class="auth-notice" id="loginNotice" role="status" style="display:none;font-size:0.85rem;color:#0D9488;background:#eaf3ee;border-radius:10px;padding:10px 12px;margin:0 0 12px;"></p>
             <button type="submit" class="btn-cta" id="loginBtn">
               <span class="btn-text">Sign In</span>
               <i class="bi bi-arrow-right btn-arrow"></i>
@@ -1329,7 +1329,7 @@
               </label>
               <span class="error-msg" id="signupConsentError" role="alert"></span>
             </div>
-            <p class="auth-notice" id="signupNotice" role="status" style="display:none;font-size:0.85rem;color:#2B5748;background:#eaf3ee;border-radius:10px;padding:10px 12px;margin:0 0 12px;"></p>
+            <p class="auth-notice" id="signupNotice" role="status" style="display:none;font-size:0.85rem;color:#0D9488;background:#eaf3ee;border-radius:10px;padding:10px 12px;margin:0 0 12px;"></p>
 
             <button type="submit" class="btn-cta" id="signupBtn">
               <span class="btn-text">Create Account</span>
@@ -1583,6 +1583,16 @@
         if (_qe) {
           var _le = document.getElementById('loginEmail');
           if (_le) _le.value = _qe;
+        }
+        if (new URLSearchParams(location.search).get('reset') === '1') {
+          setTimeout(function () {
+            var _b = document.createElement('div');
+            _b.setAttribute('role', 'status');
+            _b.style.cssText = 'position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:9999;background:#E3F3EA;color:#1B6B47;padding:.75rem 1.1rem;border-radius:12px;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,.12);max-width:92vw;text-align:center';
+            _b.textContent = 'Password changed. Sign in with your new password.';
+            document.body.appendChild(_b); setTimeout(function () { _b.remove(); }, 5000);
+            var _lp = document.getElementById('loginPassword'); if (_lp) _lp.focus();
+          }, 300);
         }
       } catch (_) {}
 

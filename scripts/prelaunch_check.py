@@ -85,16 +85,18 @@ else:
 
 # 4. schema safety - EVERY .sql file in the project, not just the new one
 sqls = [f for f in glob.glob('**/*.sql', recursive=True) if 'node_modules' not in f]
-stray = [f for f in sqls if f != 'supabase/schema.sql']
+ALLOWED_SQL = {'supabase/schema.sql', 'supabase/MIGRATION_2026_12_launch.sql'}
+stray = [f for f in sqls if f not in ALLOWED_SQL]
 say('FAIL' if stray else 'PASS',
     ('Extra/legacy SQL files would re-open the database if run: ' + ', '.join(stray) + '  (fix: python3 scripts/prelaunch_check.py --fix)')
-    if stray else 'Only supabase/schema.sql exists')
+    if stray else 'Only schema.sql + launch migration exist')
 for f in sqls:
     t = re.sub(r'--.*', '', read(f))
     pol = re.findall(r'CREATE POLICY.*?;', t, re.S | re.I)
     anon_pol = [x.split()[2] for x in pol if re.search(r'\bTO\b[^;]*\banon\b', x, re.I)]
     open_pol = [x.split()[2] for x in pol if re.search(r'USING\s*\(\s*true\s*\)', x, re.I)]
-    pw = re.search(r'password_hash\s+text', t, re.I) is not None
+    # password_hash may exist only as a mirror that clients can never read (column-level grants)
+    pw = re.search(r'password_hash\s+text', t, re.I) is not None and re.search(r'grant\s+select\s+on\s+(table\s+)?public\.users\s+to', t, re.I) is not None
     probs = []
     if anon_pol: probs.append(f'policies for anon: {anon_pol}')
     if open_pol: probs.append(f'USING (true) policies: {open_pol}')

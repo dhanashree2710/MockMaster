@@ -1,0 +1,61 @@
+/* Standalone auth screens (forgot / reset password). Uses variables.css tokens. */
+* { box-sizing: border-box; }
+body.auth-page {
+  margin: 0; min-height: 100vh; min-height: 100dvh;
+  font-family: var(--font-sans); color: var(--text); background: var(--background);
+  display: flex; align-items: center; justify-content: center;
+  padding: max(1.25rem, env(safe-area-inset-top)) 1.25rem max(1.25rem, env(safe-area-inset-bottom));
+}
+.auth-card {
+  width: 100%; max-width: 420px; background: var(--surface); border: 1px solid var(--border);
+  border-radius: var(--radius-xl); padding: 2rem 1.6rem 1.6rem; box-shadow: var(--shadow-lg);
+}
+.auth-brand { display: flex; align-items: center; gap: .6rem; margin-bottom: 1.4rem; font-weight: 800; letter-spacing: -.01em; }
+.auth-brand img { width: 36px; height: 36px; border-radius: 10px; object-fit: contain; background: var(--primary-tint); }
+.auth-card h1 { font-size: 1.45rem; line-height: 1.25; margin: 0 0 .4rem; letter-spacing: -.02em; }
+.auth-card p.lead { color: var(--text-muted); font-size: .93rem; line-height: 1.55; margin: 0 0 1.1rem; }
+.auth-steps { display: flex; gap: .4rem; margin-bottom: 1.25rem; }
+.auth-steps span { flex: 1; height: 4px; border-radius: 4px; background: var(--border); }
+.auth-steps span.on { background: var(--primary); }
+.auth-card label { display: block; font-weight: 600; font-size: .85rem; margin: .9rem 0 .35rem; }
+.auth-card input {
+  width: 100%; padding: .8rem .9rem; border: 1.5px solid var(--border-strong); border-radius: var(--radius-md);
+  font: inherit; font-size: 1rem; background: var(--surface); color: var(--text); transition: var(--transition);
+}
+.auth-card input:focus { outline: none; border-color: var(--primary); box-shadow: var(--ring); }
+.auth-card input.code { letter-spacing: .45em; font-size: 1.35rem; text-align: center; font-weight: 700; }
+.auth-btn {
+  width: 100%; margin-top: 1.2rem; padding: .9rem; border: 0; border-radius: var(--radius-md);
+  background: var(--primary); color: #fff; font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer;
+  transition: var(--transition);
+}
+[data-theme="dark"] .auth-btn { color: var(--text-inverse); }
+.auth-btn:hover { background: var(--primary-dark); }
+.auth-btn:disabled { opacity: .6; cursor: not-allowed; }
+.auth-link-btn { background: none; border: 0; color: var(--primary); font: inherit; font-weight: 600; cursor: pointer; padding: 0; }
+.auth-link-btn:disabled { color: var(--text-subtle); cursor: default; }
+.auth-msg { margin-top: .9rem; font-size: .88rem; min-height: 1.2em; white-space: pre-line; line-height: 1.45; }
+.auth-msg.err { color: var(--danger); }
+.auth-msg.ok { color: var(--success); }
+.auth-foot { margin: 1.3rem 0 0; font-size: .9rem; color: var(--text-muted); display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap; }
+.auth-foot a { color: var(--primary); font-weight: 600; text-decoration: none; }
+.auth-note { background: var(--surface-sunken); border-radius: var(--radius-md); padding: .75rem .9rem; font-size: .84rem; color: var(--text-muted); margin-top: 1rem; line-height: 1.5; }
+.hidden { display: none !important; }
+
+/* v5 "Aurora" */
+body.auth-page { background: var(--background); position: relative; overflow-x: hidden; isolation: isolate; }
+body.auth-page::before { content: ''; position: fixed; inset: -25%; z-index: -1; filter: blur(60px);
+  background: radial-gradient(35% 35% at 20% 20%, var(--aurora-1), transparent 70%), radial-gradient(35% 35% at 80% 30%, var(--aurora-2), transparent 70%), radial-gradient(30% 30% at 50% 85%, var(--aurora-3), transparent 70%);
+  animation: auAurora 18s ease-in-out infinite alternate; }
+@keyframes auAurora { to { transform: rotate(12deg) scale(1.08); } }
+.auth-card { background: var(--glass); backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5); animation: auIn .6s var(--ease-out) both; position: relative; }
+.auth-card::before { content: ''; position: absolute; inset: 0; border-radius: inherit; padding: 1.5px; pointer-events: none; background: var(--gradient-primary);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; opacity: .6; }
+@keyframes auIn { from { opacity: 0; transform: translateY(18px) scale(.98); } to { opacity: 1; transform: none; } }
+.auth-brand img { background: #fff; box-shadow: var(--shadow-glow); }
+.auth-card h1 { background: var(--gradient-text); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.auth-steps span { transition: background .5s var(--ease-out); }
+.auth-steps span.on { background: var(--gradient-primary); }
+.auth-btn { background: var(--gradient-primary); background-size: 160% 160%; box-shadow: var(--shadow-glow); transition: transform var(--transition), box-shadow var(--transition), background-position .6s; }
+.auth-btn:hover { background: var(--gradient-primary); background-size: 160% 160%; background-position: 100% 50%; transform: translateY(-2px); box-shadow: var(--shadow-glow-violet); }
+.auth-card section:not(.hidden) { animation: auIn .45s var(--ease-out) both; }

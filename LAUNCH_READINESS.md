@@ -1,50 +1,34 @@
-# MockMaster — Launch readiness (updated 23 Oct 2026)
+# MockMaster — Launch readiness (4 Dec 2026)
 
-**Status: code issues fixed except the password-reset design (kept on purpose, see below).
-Remaining blockers need YOUR accounts/values.**
+## Bug report — all 8 issues fixed
+| # | Issue | Fix | Where |
+|---|---|---|---|
+| 1 | Refresh reset the interview | The whole interview (questions, answers, current question, typed draft, timer, transcript) is saved on every step and restored after refresh / app close for 24 h. Setup page offers *Continue* / *Discard*. Reports load from `?cid=` so they survive refresh too. | `pages/interview/ai-interview.html`, `interview-setup.html`, `report/interview-report.html` |
+| 2 | "I don't understand" repeated or replaced the question | Separate **I don't understand** button + typed/spoken detection in 10 languages. It explains the **same** question in simple words (prepared explanation first, then an AI explanation that gets simpler on each tap) and the question stays active. **Repeat** is a different button. | `assets/js/i18n-interview.js` (`detectIntent`), `openai-interview.js` (`explainQuestion`) |
+| 3 | Hindi/Marathi selection still showed English | AI is told to write in the chosen language and script and is rejected if it answers in English; offline question templates, explanations, buttons, feedback, summary and report exist in 10 languages; voice input/output use that language. | `i18n-interview.js`, `interview-scoring.js`, `openai-interview.js` |
+| 4 | New password not accepted after reset | Root cause: two password stores — reset changed Supabase Auth, login checked `public.users.password_hash`. Supabase Auth is now the single source; a trigger mirrors every change; existing users were migrated with their current passwords. Reset now uses an e-mailed code/link (the old reset let anyone take over any account). Tested against your exact schema. | `supabase/MIGRATION_2026_12_launch.sql`, `supabase-client.js`, `forgot-password.html` |
+| 5 | Non-English PDF showed garbage | PDF pages are drawn by the browser with bundled Noto fonts (correct Devanagari/Tamil/… shaping), then saved as PDF. On Android it opens the share sheet (save to Files/Drive/WhatsApp). | `assets/js/report-pdf.js`, `vendor/noto/` |
+| 6 | Any PDF accepted | File is checked before analysis: type, size, blank/scanned, too short/long, and resume signals vs. assignment/report/invoice/certificate signals, with a clear message for each. | `assets/js/resume-parser.js` (`validateResume`), `upload-resume.html` |
+| 7 | IT questions for non-IT resumes | Field detection (22 fields) from resume + JD; AI prompt is field-specific and forbids IT topics for non-IT candidates; ungrounded questions are dropped; offline bank has field-specific questions. | `assets/js/streams.js`, `interview-engine.js` |
+| 8 | Interview types only for IT | Interview types change with the field (e.g. physiotherapy: Clinical knowledge, Patient cases, Modalities) plus Full, HR and Scenario for every field. | `streams.js`, `interview-setup.html` |
 
-## Fixed in this pass
-* **Payments are now verified on the server.** `razorpay-order` (price decided server-side) →
-  Razorpay Checkout → `razorpay-verify` (HMAC signature + payment lookup) → row in `reward_purchases`.
-  The browser can no longer grant itself a paid unlock: the unlock list is overwritten from the server
-  on login/dashboard and when opening Rewards; the old client-writable "redeemed" sync was removed;
-  the "free credits unlock" fallback was removed.
-* **Play Billing policy:** paid unlocks are disabled inside the Android (TWA) app
-  (`paidUnlocksInPlayApp: false`); they work on the website only. Data-safety, privacy page and Play docs updated.
-* Removed dev/demo leftovers, legacy SQL files (incl. the one that created `password_hash`) and stale duplicate
-  `config.js` / `supabase-client.js` in the project root.
-* Auditor taught about payments and the public `reset-password.html` page.
+## Also done
+* Redesign: new colour system, typography with Indian-script fonts, flat mobile tab bar that no longer covers content, new interview, setup, report, upload and password screens.
+* Report: AI per-question grading in the interview language, suggested answers, category scores, strengths / improvements / next steps, offline fallback that is still in the right language.
+* Security: password hashes no longer readable via the API, unverified reset functions removed (Netlify + Supabase), RLS on every table.
+* Service worker v4 caches the new interview/report files; the audit knows the migration file.
 
-## Interview quality (added)
-* **Questions** are now generated from the full resume (all skills, up to 5 jobs with bullets, up to 6 projects with
-  tech + description) and the JD, and every technical/project/resume question must name what it is based on.
-  Questions about skills, projects or companies that are not in the resume/JD are dropped automatically.
-* **Report answers** are now graded by AI per question (batches of 5, with resume + JD context): score, specific
-  feedback, and a suggested answer written for THAT question (resume/project answers use the candidate's real
-  facts with placeholders for numbers). If AI is unavailable, project/experience questions get a resume-based
-  template, and keyword-bank answers are no longer used for project/resume questions.
-* Uses ~1 AI call to generate + 1 per 5 answers at the end (limit is 20/hour per user).
-
-## Deliberately NOT changed
-* **Password reset (email + new password, no verification).** Kept as requested. Known risk: anyone who knows
-  an email can change that account's password. Limit is 5 resets/email/hour (SQL) — it does not stop a
-  targeted takeover. Consider an email link/OTP later.
-
-## Still required from you (cannot be done in code)
-1. `python3 scripts/configure.py --email … --host … --package … --razorpay-key rzp_live_…`
-2. Run `supabase/schema.sql`; deploy `ai-chat`, `razorpay-order`, `razorpay-verify`; set secrets
-   (`GROQ_API_KEY`, `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET`, `ALLOWED_ORIGIN`) — see SUPABASE_SETUP.md.
-3. Test with Razorpay TEST keys first: pay → unlock → row in `reward_purchases`; cancel; bad card.
-4. Host over HTTPS at the domain root; test sign-up, resume upload, voice interview, report, delete account.
-5. `bubblewrap build` → upload .aab → Play App Signing → `configure.py --sha256 …` → redeploy `assetlinks.json`.
-6. Play Console forms from `store/`, reviewer test login, closed test, release.
-7. Final: `python3 scripts/prelaunch_check.py` must say **0 fail**.
+## Still needs YOUR accounts (cannot be done in code)
+1. Supabase → run `supabase/MIGRATION_2026_12_launch.sql` (see SUPABASE_SETUP.md §2).
+2. Supabase → custom SMTP + Reset-Password e-mail template with `{{ .Token }}` (SUPABASE_SETUP.md §2b).
+3. Redeploy the AI function: `supabase functions deploy ai-chat` (higher limits, longer output for Indian languages).
+4. `python3 scripts/configure.py --email … --host … --package … --razorpay-key rzp_live_…`
+5. Host over HTTPS at the domain root → `bubblewrap init/build` → upload `.aab` → `configure.py --sha256 …` → redeploy `assetlinks.json` (PLAY_STORE_LAUNCH.md).
+6. `python3 scripts/prelaunch_check.py` → must end with **0 fail**.
+7. On a real Android phone: one English and one Hindi/Tamil interview (voice + typing), refresh mid-way, download PDF, forgot password.
 
 ## Known limits
-* Premium content (e.g. the Tier-1 question list) is static text in the page, so a determined user can read it
-  from the page source without paying. Payment and unlock state are server-verified, but only moving the content
-  itself to the server would fully protect it.
-* If Razorpay auto-capture is off, authorized-but-uncaptured payments are accepted by `razorpay-verify`
-  and Razorpay may auto-refund them later; keep auto-capture ON.
-* Login guard is client-side; real protection is Supabase RLS.
-* Voice answers rely on device speech recognition (Chrome TWA); test on a low-end phone.
+* Speech recognition/voices depend on the phone (Chrome + Google speech). If a phone has no voice for a language, questions are shown as text only.
+* Offline (AI unreachable) interviews in non-English languages use translated templates; field-knowledge questions offline are English-only, so non-English offline interviews lean on resume/skill/behavioural questions.
+* Translations were written for clarity; have a native speaker review them before marketing in that language.
+* PDF text is an image (not selectable) — the price of correct rendering for every script.

@@ -163,12 +163,8 @@ const DB = {
   },
   /** true if a real Supabase session exists (token valid / refreshable) */
   async verifySession() {
-    try {
-      const local = this.getSession();
-      if (local && local.userId && local.userId !== 'demo') return true;
-    } catch (_) {}
-    const sb = getSupabase();
-    if (!sb) return false;
+    const sb = await this.ready(8000);
+    if (!sb) { const l = this.getSession(); return !!(l && l.userId); } // offline: trust local until online
     try {
       const { data } = await sb.auth.getSession();
       return !!(data && data.session);
@@ -228,42 +224,60 @@ const DB = {
     return { data, error: null };
   },
 
-  // ---------- Users: direct public.users register/login (no Auth Email provider) ----------
-  async register({ fullName, email, password, phone }) {
+  // ---------- Accounts ----------
+  // Supabase Auth (auth.users) is the single source of truth for passwords.
+  // mm_register creates the Auth account + profile in one step (no confirm e-mail
+  // needed); mm_login is only a repair path for accounts created by old builds.
+
+  async _profileFor(au) {
     const sb = getSupabase();
+    let prof = null;
+    try {
+      const r = await sb.from('users').select('id, full_name, email, role, is_active, preferred_lang')
+        .eq('id', au.id).maybeSingle();
+      prof = r.data;
+    } catch (_) {}
+    if (prof && prof.is_active === false) {
+      try { await sb.auth.signOut(); } catch (_) {}
+      throw new Error('This account has been disabled.');
+    }
+    return {
+      id: au.id,
+      full_name: (prof && prof.full_name) || (au.user_metadata && au.user_metadata.full_name) || au.email.split('@')[0],
+      email: au.email,
+      role: (prof && prof.role) || 'candidate',
+      preferred_lang: (prof && prof.preferred_lang) || null
+    };
+  },
+
+  _authError(error) {
+    const m = String((error && error.message) || '');
+    if (/not confirmed/i.test(m)) return new Error('Please confirm your email first (check your inbox), then sign in.');
+    if (/invalid login credentials/i.test(m)) return new Error('Invalid email or password. Forgot it? Use “Forgot password?”.');
+    if (/rate limit|too many|over_request/i.test(m) || (error && error.status === 429)) return new Error('Too many attempts. Wait a few minutes and try again.');
+    if (/banned|disabled/i.test(m)) return new Error('This account has been disabled.');
+    if (/fetch|network|failed to/i.test(m) || (error && error.status === 0)) return new Error('Network problem. Check your connection and try again.');
+    return new Error(m || 'Sign in failed');
+  },
+
+  async register({ fullName, email, password, phone }) {
+    const sb = await this.ready(10000);
     if (!sb) throw new Error('Service unavailable. Please try again later.');
     const cleanEmail = email.trim().toLowerCase();
     const { data, error } = await this._rpc('mm_register', {
-      payload: {
-        email: cleanEmail,
-        full_name: (fullName || '').trim(),
-        password: password,
-        phone: (phone && String(phone).trim()) || null
-      }
+      payload: { email: cleanEmail, full_name: (fullName || '').trim(), password, phone: (phone && String(phone).trim()) || null }
     });
     if (error) {
       const m = String(error.message || '');
-      if (/already|registered|duplicate|unique/i.test(m)) {
-        throw new Error('An account with this email already exists. Please sign in.');
-      }
-      if (/function.*(register_user|mm_register).*does not exist|schema cache/i.test(m)) {
-        throw new Error('Database not ready: run supabase/schema.sql in the Supabase SQL Editor, then wait a few seconds and retry.');
-      }
-      throw new Error(error.message || 'Sign up failed');
+      if (/already|registered|duplicate|unique/i.test(m)) throw new Error('An account with this email already exists. Please sign in.');
+      if (/does not exist|schema cache/i.test(m)) throw new Error('Database not ready: run supabase/MIGRATION_2026_12_launch.sql in the Supabase SQL Editor.');
+      throw new Error(m || 'Sign up failed');
     }
-    const row = data && typeof data === 'object' ? data : null;
-    if (!row || row.ok === false) {
-      throw new Error((row && row.error) || 'Sign up failed');
-    }
-    const user = {
-      id: row.id,
-      full_name: row.full_name || (fullName || '').trim(),
-      email: row.email || cleanEmail,
-      role: row.role || 'candidate'
-    };
+    if (!data || data.ok === false) throw new Error((data && data.error) || 'Sign up failed');
+    const res = await sb.auth.signInWithPassword({ email: cleanEmail, password });
+    if (res.error) throw this._authError(res.error);
+    const user = await this._profileFor(res.data.user);
     this.setSession(user);
-    // Optional JWT for RLS if auth.users was mirrored by the RPC
-    try { await sb.auth.signInWithPassword({ email: cleanEmail, password }); } catch (_) {}
     try {
       if (window.Utils && Utils.setCredits) {
         Utils.setCredits(100);
@@ -278,105 +292,81 @@ const DB = {
   },
 
   async login({ email, password }) {
-    const sb = getSupabase();
+    const sb = await this.ready(10000);
     if (!sb) throw new Error('Service unavailable. Please try again later.');
     const em = email.trim().toLowerCase();
 
-    // Primary: public.users via login_user RPC
-    let row = null;
-    try {
-      const res = await this._rpc('mm_login', { payload: { email: em, password: password } });
-      if (res.error) {
-        const m = String(res.error.message || '');
-        if (/function.*login_user.*does not exist/i.test(m)) {
-          // fall through to Auth below
-        } else {
-          throw new Error(res.error.message || 'Sign in failed');
-        }
-      } else {
-        row = res.data && typeof res.data === 'object' ? res.data : null;
-        if (row && row.ok === false) {
-          throw new Error(row.error || 'Invalid email or password.');
-        }
-      }
-    } catch (e) {
-      if (e && e.message && !/function.*does not exist/i.test(e.message)) throw e;
-    }
-
-    if (row && row.ok) {
-      const user = {
-        id: row.id,
-        full_name: row.full_name || em.split('@')[0],
-        email: row.email || em,
-        role: row.role || 'candidate'
-      };
-      this.setSession(user);
-      try { await sb.auth.signInWithPassword({ email: em, password }); } catch (_) {}
-      try { await this.hydrateLocalFromCloud(); } catch (e) { console.warn('hydrate', e); }
-      return user;
-    }
-
-    // Fallback: Supabase Auth (legacy accounts)
     let { data, error } = await sb.auth.signInWithPassword({ email: em, password });
     if (error && /invalid login credentials/i.test(String(error.message || ''))) {
+      // Repair path for accounts made by older app versions (password only in public.users)
       try {
-        const mig = await sb.rpc('migrate_legacy_login', { p_email: em, p_password: password });
-        if (mig && mig.data && mig.data.ok) {
+        const rep = await this._rpc('mm_login', { payload: { email: em, password } });
+        if (rep && rep.data && rep.data.ok) {
           ({ data, error } = await sb.auth.signInWithPassword({ email: em, password }));
+        } else if (rep && rep.data && rep.data.error && /too many|disabled/i.test(rep.data.error)) {
+          throw new Error(rep.data.error);
         }
-      } catch (_) {}
+      } catch (e) { if (e && /too many|disabled/i.test(e.message || '')) throw e; }
     }
-    if (error) {
-      const m = String(error.message || '');
-      if (/not confirmed/i.test(m)) throw new Error('Account not ready yet. Wait a few seconds and try signing in again.');
-      if (/invalid login credentials/i.test(m)) throw new Error('Invalid email or password. Forgot it? Use “Forgot password?”.');
-      if (/rate limit|too many|over_request/i.test(m) || error.status === 429) throw new Error('Too many attempts. Wait a few minutes and try again.');
-      if (/banned|disabled/i.test(m)) throw new Error('This account has been disabled.');
-      if (/fetch|network|failed to/i.test(m) || error.status === 0) throw new Error('Network problem. Check your connection and try again.');
-      console.warn('login error', error);
-      throw new Error(m || 'Sign in failed');
-    }
-    const au = data.user;
-    let prof = null;
-    try {
-      const r = await sb.from('users')
-        .select('id, full_name, email, role, is_active')
-        .eq('id', au.id).maybeSingle();
-      prof = r.data;
-    } catch (_) {}
-    if (prof && prof.is_active === false) {
-      try { await sb.auth.signOut(); } catch (_) {}
-      throw new Error('This account has been disabled.');
-    }
-    const user = {
-      id: au.id,
-      full_name: (prof && prof.full_name) || (au.user_metadata && au.user_metadata.full_name) || au.email.split('@')[0],
-      email: au.email,
-      role: (prof && prof.role) || 'candidate'
-    };
+    if (error) throw this._authError(error);
+    const user = await this._profileFor(data.user);
     this.setSession(user);
-    try { await sb.from('users').update({ last_login_at: new Date().toISOString() }).eq('id', au.id); } catch (_) {}
+    try { await sb.from('users').update({ last_login_at: new Date().toISOString() }).eq('id', user.id); } catch (_) {}
     try { await this.hydrateLocalFromCloud(); } catch (e) { console.warn('hydrate', e); }
     return user;
   },
 
-  /** Forgot password: email + new password only (see supabase/schema.sql) */
-  async resetPasswordByEmail({ email, password }) {
-    if (this.ready) await this.ready(8000);
-    const sb = getSupabase();
+  /**
+   * Forgot password, step 1: e-mail a one-time code (and link) to the user.
+   * Requires the Supabase "Reset Password" e-mail template to include {{ .Token }}
+   * (see SUPABASE_SETUP.md). Always resolves the same way so it never reveals
+   * whether an account exists.
+   */
+  async sendPasswordResetCode(email) {
+    const sb = await this.ready(10000);
     if (!sb) throw new Error('Service unavailable. Please try again later.');
     const em = String(email || '').trim().toLowerCase();
-    if (!em || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) throw new Error('Enter a valid email address');
-    if (String(password || '').length < 8) throw new Error('Password must be at least 8 characters');
-    const { data, error } = await sb.rpc('reset_password_by_email', { p_email: em, p_password: String(password) });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) throw new Error('Enter a valid email address');
+    try { await this._rpc('prepare_password_reset', { p_email: em }); } catch (_) {}
+    let redirectTo;
+    try { redirectTo = new URL('reset-password.html', location.href.replace(/forgot-password\.html.*$/, '')).href; } catch (_) {}
+    const { error } = await sb.auth.resetPasswordForEmail(em, redirectTo ? { redirectTo } : undefined);
     if (error) {
-      if (/does not exist|schema cache/i.test(error.message || '')) {
-        throw new Error('Password reset is not set up yet. Run supabase/schema.sql in Supabase SQL Editor.');
-      }
-      throw new Error(error.message || 'Could not reset password');
+      const m = String(error.message || '');
+      if (/rate limit|too many|seconds/i.test(m) || error.status === 429) throw new Error('Please wait a minute before asking for another code.');
+      throw new Error(m || 'Could not send the reset email');
     }
-    if (!data || !data.ok) throw new Error((data && data.error) || 'Could not reset password');
     return true;
+  },
+
+  /** Forgot password, step 2: verify the e-mailed code, then set the new password. */
+  async resetPasswordWithCode({ email, code, password }) {
+    const sb = await this.ready(10000);
+    if (!sb) throw new Error('Service unavailable. Please try again later.');
+    const em = String(email || '').trim().toLowerCase();
+    const token = String(code || '').replace(/\s+/g, '');
+    if (!/^\d{6,10}$/.test(token)) throw new Error('Enter the code from the email.');
+    if (String(password || '').length < 8) throw new Error('Password must be at least 8 characters');
+    const v = await sb.auth.verifyOtp({ email: em, token, type: 'recovery' });
+    if (v.error) {
+      const m = String(v.error.message || '');
+      if (/expired|invalid/i.test(m)) throw new Error('That code is wrong or has expired. Ask for a new one.');
+      throw new Error(m || 'Could not verify the code');
+    }
+    const u = await sb.auth.updateUser({ password: String(password) });
+    if (u.error) {
+      const m = String(u.error.message || '');
+      if (/different from the old|same/i.test(m)) throw new Error('Choose a password different from your old one.');
+      throw new Error(m || 'Could not update password');
+    }
+    try { await sb.auth.signOut(); } catch (_) {}
+    this.clearSession();
+    return true;
+  },
+
+  /** Old builds called this; kept so nothing breaks. */
+  async resetPasswordByEmail() {
+    throw new Error('Password reset now uses a code sent to your email.');
   },
 
   async updatePassword(newPassword) {
@@ -485,12 +475,17 @@ const DB = {
       skills_json: profile.skills_json || [],
       projects_json: profile.projects_json || [],
       certifications: profile.certifications || [],
-      years_experience: profile.years_experience || null
+      years_experience: profile.years_experience || null,
+      stream: profile.stream || null
     };
-    const { data, error } = await sb.from('resume_profiles')
+    let { data, error } = await sb.from('resume_profiles')
       .upsert(row, { onConflict: 'resume_id' })
       .select()
       .single();
+    if (error && /stream/i.test(error.message || '')) {   // DB migration not run yet
+      delete row.stream;
+      ({ data, error } = await sb.from('resume_profiles').upsert(row, { onConflict: 'resume_id' }).select().single());
+    }
     if (error) throw error;
     await sb.from('resumes').update({ parse_status: 'done' }).eq('id', resumeId);
     return data;
@@ -728,7 +723,7 @@ const DB = {
     }
 
     const startedAt = new Date(new Date(p.completedAt || Date.now()).getTime() - (Number(p.duration) || 0) * 1000).toISOString();
-    const { data: sess, error: e1 } = await sb.from('interview_sessions').insert({
+    const sessRow = {
       user_id: s.userId,
       resume_id: p.resumeId || null,
       job_id: p.jobId || null,
@@ -738,21 +733,29 @@ const DB = {
       language: setup.language || 'en',
       total_questions: setup.numQuestions || answers.length,
       status: 'in_progress',
-      started_at: startedAt
-    }).select().single();
+      started_at: startedAt,
+      stream: setup.stream || null
+    };
+    let { data: sess, error: e1 } = await sb.from('interview_sessions').insert(sessRow).select().single();
+    if (e1 && /stream/i.test(e1.message || '')) {
+      delete sessRow.stream;
+      ({ data: sess, error: e1 } = await sb.from('interview_sessions').insert(sessRow).select().single());
+    }
     if (e1) throw e1;
 
     // Questions + answers (failures here must never block the report)
     try {
       const { data: qs, error: e2 } = await sb.from('interview_questions').insert(
-        answers.map((a, i) => ({ session_id: sess.id, question_order: i + 1, question_text: a.question, category: a.type || 'general' }))
+        answers.map((a, i) => ({ session_id: sess.id, question_order: i + 1, question_text: a.question, category: a.type || 'general', expected_focus: a.basedOn || null }))
       ).select();
       if (e2) throw e2;
       const byOrder = {};
       (qs || []).forEach(q => { byOrder[q.question_order] = q.id; });
       const rows = answers.map((a, i) => byOrder[i + 1] ? {
         session_id: sess.id, question_id: byOrder[i + 1], user_id: s.userId,
-        answer_text: a.answer, score: a.score ?? null, feedback: a.evaluation || null, metrics_json: {}
+        answer_text: a.answer, score: a.score ?? null, feedback: a.evaluation || null,
+        metrics_json: { betterAnswer: a.betterAnswer || '', improvement: a.improvement || '', skipped: !!a.skipped, explained: a.explainCount || 0 },
+        duration_sec: a.durationSec || null
       } : null).filter(Boolean);
       if (rows.length) {
         const { error: e3 } = await sb.from('interview_answers').insert(rows);
@@ -767,10 +770,14 @@ const DB = {
     };
     await this.saveReport({
       sessionId: sess.id,
-      overall, clarity: overall, relevance: overall, depth: overall, delivery: overall,
+      overall,
+      clarity: p.categories && p.categories.clarity != null ? p.categories.clarity : overall,
+      relevance: p.categories && p.categories.relevance != null ? p.categories.relevance : overall,
+      depth: p.categories && p.categories.depth != null ? p.categories.depth : overall,
+      delivery: p.categories && p.categories.delivery != null ? p.categories.delivery : overall,
       strengths: p.strengths || [], improvements: p.improvements || [],
-      summary: 'Completed mock interview for ' + (setup.position || 'role') + ' · Score ' + overall,
-      detailed: { cid: String(p.cid || ''), answers, setup, duration: p.duration, overallScore: overall }
+      summary: p.summary || ('Completed mock interview for ' + (setup.position || 'role') + ' · Score ' + overall),
+      detailed: { cid: String(p.cid || ''), answers, setup, duration: p.duration, overallScore: overall, categories: p.categories || null, lang: setup.language || 'en' }
     });
     await sb.from('interview_sessions').update({ status: 'completed', completed_at: p.completedAt || new Date().toISOString() }).eq('id', sess.id);
     return sess;
@@ -822,8 +829,12 @@ const DB = {
         education: prof?.education_json || [],
         experience: prof?.experience_json || [],
         projects: prof?.projects_json || [],
+        stream: prof?.stream || undefined,
+        summary: prof?.summary || '',
+        rawText: String(r.raw_text || '').slice(0, 12000),
         extractedFromFile: true
       };
+      if (!localResume.stream && window.Streams) localResume.stream = Streams.detectFromProfile(localResume).id;
       localStorage.setItem((window.STORAGE_KEYS && STORAGE_KEYS.resume) || 'ipa_resume', JSON.stringify(localResume));
     }
 

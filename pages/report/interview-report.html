@@ -3,927 +3,261 @@
 <head>
   <script src="../../assets/js/safe-html.js"></script>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#2B5748">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0D9488">
   <title>Interview Report — MockMaster</title>
+  <link href="../../vendor/inter/inter.css" rel="stylesheet">
+  <link href="../../vendor/noto/noto.css" rel="stylesheet">
   <link href="../../vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
   <link href="../../vendor/bootstrap-icons/font/bootstrap-icons.min.css" rel="stylesheet">
   <link href="../../assets/css/variables.css" rel="stylesheet">
   <link href="../../assets/css/style.css" rel="stylesheet">
   <link href="../../assets/css/responsive.css" rel="stylesheet">
-  <link href="../../assets/css/download-btn.css" rel="stylesheet">
-  <link href="../../assets/css/loader.css" rel="stylesheet">
-  <script src="../../vendor/jspdf/jspdf.umd.min.js"></script>
-  <link rel="icon" type="image/png" sizes="32x32" href="../../assets/images/favicon-32x32.png">
-  <link rel="icon" type="image/png" sizes="16x16" href="../../assets/images/favicon-16x16.png">
-  <link rel="shortcut icon" href="../../assets/images/favicon.ico">
+  <link href="../../assets/css/report-v4.css" rel="stylesheet">
   <link rel="icon" type="image/png" href="../../assets/images/favicon.png">
   <link rel="apple-touch-icon" href="../../assets/images/apple-touch-icon.png">
+  <link href="../../assets/css/theme-v4.css" rel="stylesheet">
 </head>
 <body>
   <nav class="navbar-app">
     <a href="../dashboard.html" class="navbar-brand-app">
-      <img src="../../assets/images/mockmaster-logo.png" alt="MockMaster" class="brand-logo-img">
-      MockMaster
+      <img src="../../assets/images/mockmaster-logo.png" alt="MockMaster" class="brand-logo-img"> MockMaster
     </a>
     <div class="navbar-actions">
-      <button class="btn-ghost" data-theme-toggle><i class="bi bi-moon-stars"></i></button>
-      <a href="../dashboard.html" class="btn-outline-app btn-sm">Dashboard</a>
+      <button class="btn-ghost" data-theme-toggle aria-label="Toggle theme"><i class="bi bi-moon-stars"></i></button>
     </div>
   </nav>
 
   <main class="main-content">
-    <div class="page-content">
-      <div class="page-header text-center">
-        <span class="badge-app badge-success mb-2"><i class="bi bi-check-circle"></i> Interview Complete</span>
-        <h1>Your Interview Report</h1>
-        <p id="reportMeta">Senior Frontend Developer · Medium</p>
+    <div class="page-content rp" style="max-width:900px;">
+      <div id="emptyState" class="rp-empty d-none">
+        <i class="bi bi-clipboard-x"></i>
+        <h1>No report yet</h1>
+        <p>Finish a mock interview to see your report here.</p>
+        <a class="btn-primary-app" href="../interview/interview-setup.html">Start an interview</a>
       </div>
 
-      <!-- Premium Download Report (top) -->
+      <div id="reportRoot" class="d-none">
+        <section class="rp-hero">
+          <div class="rp-ring" id="ring"><svg viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="rpGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFE29A"/><stop offset=".5" stop-color="#FFFFFF"/><stop offset="1" stop-color="#7CF5E0"/></linearGradient></defs><circle cx="60" cy="60" r="52" class="track"/><circle cx="60" cy="60" r="52" class="val" id="ringVal"/></svg><div><strong id="overallScore">0</strong><span>/100</span></div></div>
+          <div class="rp-hero-text">
+            <div class="rp-eyebrow" data-ui="report_title"></div>
+            <h1 id="readiness"></h1>
+            <p class="rp-meta" id="reportMeta"></p>
+            <div class="rp-actions">
+              <button class="btn-primary-app" id="pdfBtn" type="button"><i class="bi bi-file-earmark-arrow-down me-1"></i><span data-ui="download_pdf"></span></button>
+              <a class="btn-outline-app" href="../interview/interview-setup.html"><i class="bi bi-arrow-repeat me-1"></i><span data-ui="practise_again"></span></a>
+            </div>
+            <div class="rp-pdf-status small" id="pdfStatus" role="status"></div>
+          </div>
+        </section>
 
-      <div class="mm-download-wrap is-top">
-        <div class="mm-download" id="mmDownloadBtn" role="button" tabindex="0" aria-label="Download interview report as PDF">
-          <div class="mm-dl-icon-stage">
-            <div class="mm-dl-glow" aria-hidden="true"></div>
-            <svg class="mm-dl-icon" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <g class="mm-dl-arrow">
-                <path d="M24 12v18" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
-                <path d="M17 23l7 7 7-7" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-              </g>
-              <path class="mm-dl-tray" d="M14 34h20" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>
-              <path class="mm-dl-tray" d="M16 34v3a1 1 0 001 1h14a1 1 0 001-1v-3" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-            <svg class="mm-dl-check" viewBox="0 0 48 48" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <circle cx="24" cy="24" r="17" stroke="currentColor" stroke-width="1.75" opacity="0.35"/>
-              <path class="mm-check-line" d="M15 24.5l6.5 6.5 12-13" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </div>
-          <div class="mm-dl-label" id="mmDlLabel">Download</div>
-          <div class="mm-dl-progress">
-            <div class="mm-dl-pct" id="mmDlPct">0%</div>
-            <div class="mm-dl-track"><div class="mm-dl-bar" id="mmDlBar"></div></div>
-            <div class="mm-dl-status" id="mmDlStatus"></div>
-          </div>
-        </div>
-      </div>
+        <section class="rp-card">
+          <h2 data-ui="summary"></h2>
+          <p id="summaryText" class="rp-summary"></p>
+          <div class="rp-bars" id="bars"></div>
+        </section>
 
-      <div class="row g-4 mb-4">
-        <div class="col-md-4 text-center">
-          <div class="card-app elevated p-4">
-            <div class="score-circle mx-auto mb-2" id="overallCircle" style="--score:84">
-              <div>
-                <span class="score-value" id="overallScore">84</span>
-                <span class="score-label">/ 100</span>
-              </div>
-            </div>
-            <h5 class="fw-bold mb-0" id="readiness">Very Good</h5>
-            <p class="text-muted small mb-0">Interview Readiness</p>
-          </div>
+        <div class="rp-grid">
+          <section class="rp-card"><h2><i class="bi bi-hand-thumbs-up text-success me-1"></i><span data-ui="strengths"></span></h2><ul id="strengthsList" class="rp-list"></ul></section>
+          <section class="rp-card"><h2><i class="bi bi-wrench-adjustable me-1" style="color:var(--warning)"></i><span data-ui="improve"></span></h2><ul id="improveList" class="rp-list"></ul></section>
         </div>
-        <div class="col-md-8">
-          <div class="row g-3">
-            <div class="col-6 col-md-4">
-              <div class="stat-card">
-                <div class="stat-icon" style="background:var(--info-bg);color:var(--info);"><i class="bi bi-code-slash"></i></div>
-                <div><div class="stat-value" id="techScore">86%</div><div class="stat-label">Technical</div></div>
-              </div>
-            </div>
-            <div class="col-6 col-md-4">
-              <div class="stat-card">
-                <div class="stat-icon" style="background:var(--success-bg);color:var(--success);"><i class="bi bi-chat"></i></div>
-                <div><div class="stat-value" id="commScore">81%</div><div class="stat-label">Communication</div></div>
-              </div>
-            </div>
-            <div class="col-6 col-md-4">
-              <div class="stat-card">
-                <div class="stat-icon" style="background:var(--warning-bg);color:var(--warning);"><i class="bi bi-lightbulb"></i></div>
-                <div><div class="stat-value" id="psScore">88%</div><div class="stat-label">Problem Solving</div></div>
-              </div>
-            </div>
-            <div class="col-6 col-md-4">
-              <div class="stat-card">
-                <div class="stat-icon" style="background:rgba(124,58,237,0.12);color:var(--secondary);"><i class="bi bi-emoji-smile"></i></div>
-                <div><div class="stat-value" id="confScore">78%</div><div class="stat-label">Confidence</div></div>
-              </div>
-            </div>
-            <div class="col-6 col-md-4">
-              <div class="stat-card">
-                <div class="stat-icon" style="background:var(--success-bg);color:var(--success);"><i class="bi bi-briefcase"></i></div>
-                <div><div class="stat-value" id="jobScore">91%</div><div class="stat-label">Job Relevance</div></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+        <section class="rp-card" id="nextCard"><h2><i class="bi bi-flag me-1" style="color:var(--primary)"></i><span data-ui="next_steps"></span></h2><ol id="nextList" class="rp-list"></ol></section>
 
-      <div class="row g-4 mb-4">
-        <div class="col-md-6">
-          <div class="card-app h-100">
-            <div class="card-body">
-              <h6 class="fw-bold text-success mb-3"><i class="bi bi-check-circle me-2"></i>What You Did Well</h6>
-              <ul class="mb-0" id="strengthsList">
-                <li>Completed the interview session</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-        <div class="col-md-6">
-          <div class="card-app h-100">
-            <div class="card-body">
-              <h6 class="fw-bold text-warning mb-3"><i class="bi bi-exclamation-triangle me-2"></i>What Needs Improvement</h6>
-              <ul class="mb-0" id="improveList">
-                <li>Practice fuller answers with examples</li>
-              </ul>
-            </div>
-          </div>
-        </div>
-      </div>
+        <section class="rp-card">
+          <h2 data-ui="questions_answers"></h2>
+          <div id="answerReview" class="rp-qa"></div>
+        </section>
 
-      <div class="card-app mb-4">
-        <div class="card-body">
-          <h6 class="fw-bold mb-3">Answer-by-Answer Review</h6>
-          <div id="answerReview"></div>
-        </div>
-      </div>
-
-      <div class="card-app mb-4">
-        <div class="card-body">
-          <h6 class="fw-bold mb-1"><i class="bi bi-flag me-1"></i> Report a problem with AI content</h6>
-          <p class="text-muted small mb-3">AI questions and feedback can be wrong or inappropriate. Tell us and we will review it.</p>
-          <div class="d-flex flex-wrap gap-2 align-items-center">
-            <select id="aiReportReason" class="form-select form-control-app" style="max-width:260px">
+        <details class="rp-card rp-flag">
+          <summary><i class="bi bi-flag me-1"></i> Report a problem with AI content</summary>
+          <p class="small text-muted mt-2 mb-2">Tell us if a question or feedback was wrong, offensive or irrelevant. We review every report.</p>
+          <div class="d-flex gap-2 flex-wrap">
+            <select id="aiReportReason" class="form-select form-control-app" style="max-width:280px">
               <option value="Inaccurate or misleading">Inaccurate or misleading</option>
               <option value="Offensive or inappropriate">Offensive or inappropriate</option>
               <option value="Biased or discriminatory">Biased or discriminatory</option>
               <option value="Irrelevant to my resume/job">Irrelevant to my resume/job</option>
+              <option value="Wrong language">Wrong language</option>
               <option value="Other">Other</option>
             </select>
             <button type="button" class="btn-outline-app" id="aiReportBtn">Send report</button>
           </div>
           <input type="text" id="aiReportDetails" maxlength="500" class="form-control form-control-app mt-2" placeholder="Optional: what was wrong?">
           <div class="small mt-2" id="aiReportStatus" role="status"></div>
-        </div>
-      </div>
-
-      <div class="card-app mb-4">
-        <div class="card-body">
-          <h6 class="fw-bold mb-3">Recommended Practice</h6>
-          <div class="d-flex flex-wrap gap-2" id="practiceList">
-            <a href="../preparation/preparation-plan.html" class="badge-app badge-primary text-decoration-none">Role fundamentals · 5 Qs</a>
-            <a href="../preparation/preparation-plan.html" class="badge-app badge-warning text-decoration-none">Behavioral · 8 Qs</a>
-          </div>
-        </div>
-      </div>
-
-      <div class="d-flex flex-wrap gap-3 justify-content-center">
-        <a href="../interview/interview-setup.html" class="btn-primary-app">Practice Again</a>
-        <a href="../dashboard.html" class="btn-outline-app">Back to Dashboard</a>
+        </details>
       </div>
     </div>
   </main>
-  <footer class="site-footer">
-    <span>© 2026 <span class="brand-name">MockMaster</span>. All Rights Reserved.</span>
-    <span class="footer-sep">|</span>
-    <span>Design by <span class="designer-name">KDRT IT Solutions LLP</span></span>
-  </footer>
 
+  <nav class="bottom-nav" aria-label="Mobile navigation">
+    <a href="../dashboard.html"><i class="bi bi-house"></i><span>Home</span></a>
+    <a href="../resume/upload-resume.html"><i class="bi bi-file-earmark-person"></i><span>Resume</span></a>
+    <a href="../interview/interview-setup.html" class="active"><i class="bi bi-mic"></i><span>Interview</span></a>
+    <a href="../progress.html"><i class="bi bi-graph-up"></i><span>Progress</span></a>
+    <a href="../profile.html"><i class="bi bi-person"></i><span>Profile</span></a>
+  </nav>
 
-    <script src="../../vendor/supabase/supabase.js"></script>
+  <script src="../../vendor/supabase/supabase.js"></script>
   <script src="../../assets/js/supabase-client.js"></script>
   <script src="../../vendor/bootstrap/bootstrap.bundle.min.js"></script>
   <script src="../../assets/js/config.js"></script>
-  <script src="../../assets/js/interview-questions.js"></script>
-  <script src="../../assets/js/firebase.js"></script>
   <script src="../../assets/js/theme.js"></script>
   <script src="../../assets/js/utils.js"></script>
   <script src="../../assets/js/app.js"></script>
+  <script src="../../assets/js/streams.js"></script>
+  <script src="../../assets/js/i18n-interview.js"></script>
+  <script src="../../assets/js/interview-scoring.js"></script>
+  <script src="../../assets/js/report-pdf.js"></script>
   <script src="../../assets/js/confetti.js"></script>
+  <script src="../../assets/js/fx.js"></script>
   <script>
-    document.getElementById('aiReportBtn').addEventListener('click', async function () {
-      var st = document.getElementById('aiReportStatus'), btn = this;
-      btn.disabled = true; st.textContent = 'Sending…';
-      try {
-        var r = JSON.parse(sessionStorage.getItem('ipa_last_report') || 'null') || {};
-        await DB.reportContent({
-          type: 'ai_report',
-          ref: (r.setup && r.setup.position) || 'interview report',
-          reason: document.getElementById('aiReportReason').value,
-          details: document.getElementById('aiReportDetails').value
-        });
-        st.textContent = 'Thanks — your report was sent.';
-        document.getElementById('aiReportDetails').value = '';
-      } catch (e) {
-        st.textContent = (e && e.message) || 'Could not send report. Please try again.';
-        btn.disabled = false;
+  (function () {
+    'use strict';
+    var $ = function (id) { return document.getElementById(id); };
+    function readJSON(store, key) { try { return JSON.parse(store.getItem(key) || 'null'); } catch (_) { return null; } }
+
+    // ---------- Load: ?cid= (survives refresh) → this tab → last report → archive
+    var cid = new URLSearchParams(location.search).get('cid');
+    var archive = readJSON(localStorage, 'ipa_reports_archive') || [];
+    var report = null;
+    if (cid) report = archive.find(function (r) { return String(r.cid) === String(cid); }) || null;
+    if (!report) report = readJSON(sessionStorage, 'ipa_last_report');
+    if (!report || !(report.answers || []).length) report = readJSON(localStorage, 'mm_last_report');
+    if (!report || !(report.answers || []).length) report = archive.find(function (r) { return (r.answers || []).length; }) || null;
+    if (!report || !(report.answers || []).length) { $('emptyState').classList.remove('d-none'); return; }
+
+    // Older reports (from history) may miss the new fields — fill them in
+    var code = report.lang || (report.setup && report.setup.language) || 'en';
+    report.lang = code;
+    var answers = report.answers || [];
+    answers.forEach(function (a) {
+      if (a.evaluation == null || a.betterAnswer == null) {
+        var fb = InterviewScoring.offlineFeedback(a, code);
+        if (a.score != null) fb.score = a.score;
+        Object.keys(fb).forEach(function (k) { if (a[k] == null || a[k] === '') a[k] = fb[k]; });
       }
     });
-  </script>
-  <script>
-    let report = null;
-    try { report = JSON.parse(sessionStorage.getItem('ipa_last_report') || 'null'); } catch (_) {}
-    // Fallback: archive or history sessions with answers
-    if (!report || !(report.answers || []).length) {
-      try {
-        const arch = JSON.parse(localStorage.getItem('ipa_reports_archive') || '[]');
-        if (arch[0] && (arch[0].answers || []).length) report = arch[0];
-      } catch (_) {}
+    var totals = InterviewScoring.aggregate(answers);
+    if (!report.categories) report.categories = totals.categories;
+    if (report.overallScore == null || isNaN(Number(report.overallScore))) report.overallScore = totals.overall;
+    if (!report.summary) Object.assign(report, InterviewScoring.offlineSummary(answers, totals, code));
+    if (!report.streamName && report.setup && report.setup.stream && window.Streams) report.streamName = Streams.get(report.setup.stream).name;
+    if (cid) history.replaceState(null, '', '?cid=' + encodeURIComponent(cid));
+    else if (report.cid) history.replaceState(null, '', '?cid=' + encodeURIComponent(report.cid));
+    try { localStorage.setItem('mm_last_report', JSON.stringify(report)); } catch (_) {}
+
+    var I = InterviewI18n, L = I.lang(code);
+    var t = function (k, v) { return I.ui(code, k, v); };
+    document.documentElement.lang = L.code;
+    document.querySelectorAll('[data-ui]').forEach(function (n) { n.textContent = t(n.getAttribute('data-ui')); });
+    $('reportRoot').classList.remove('d-none');
+
+    // ---------- Hero
+    var score = Math.round(Number(report.overallScore) || 0);
+    $('overallScore').setAttribute('data-countup', score);
+    if (window.MMFx) MMFx.countUp($('overallScore')); else $('overallScore').textContent = score;
+    var circ = 2 * Math.PI * 52;
+    $('ringVal').style.strokeDasharray = circ;
+    $('ringVal').style.strokeDashoffset = circ;
+    requestAnimationFrame(function () { requestAnimationFrame(function () { $('ringVal').style.strokeDashoffset = circ * (1 - score / 100); }); });
+    $('ring').dataset.band = score >= 75 ? 'good' : score >= 50 ? 'mid' : 'low';
+    $('readiness').textContent = score >= 80 ? t('ready_strong') : score >= 65 ? t('ready_good') : score >= 45 ? t('ready_mid') : t('ready_low');
+    var dur = Number(report.duration) || 0;
+    $('reportMeta').textContent = [report.setup && report.setup.position, report.streamName, L.native,
+      Math.floor(dur / 60) + 'm ' + (dur % 60) + 's',
+      new Date(report.completedAt || Date.now()).toLocaleDateString(L.bcp47, { day: 'numeric', month: 'short', year: 'numeric' })]
+      .filter(Boolean).join(' · ');
+    if (score >= 75 && window.MockMasterConfetti && !sessionStorage.getItem('mm_confetti_' + report.cid)) {
+      sessionStorage.setItem('mm_confetti_' + report.cid, '1');
+      setTimeout(function () { MockMasterConfetti.blast({ duration: 2600, count: 140 }); }, 400);
     }
-    if (!report || (report.overallScore == null && !(report.answers || []).length)) {
-      try {
-        const sessions = Utils.getStored(STORAGE_KEYS.sessions, []) || [];
-        const s = sessions.find(x => x && ((x.answers || []).length || Number(x.score) > 0));
-        if (s) {
-          report = {
-            overallScore: Number(s.score) || 0,
-            duration: s.duration || 0,
-            completedAt: s.date,
-            setup: s.setup || { position: s.position, difficulty: s.difficulty, style: s.style },
-            answers: s.answers || []
-          };
-        }
-      } catch (_) {}
+
+    // ---------- Summary + bars
+    $('summaryText').textContent = report.summary || '';
+    var cats = report.categories || {};
+    [['cat_relevance', cats.relevance], ['cat_depth', cats.depth], ['cat_clarity', cats.clarity], ['cat_delivery', cats.delivery], ['cat_completion', cats.completion]]
+      .forEach(function (c) {
+        if (c[1] == null) return;
+        var v = Math.round(c[1]);
+        var row = document.createElement('div'); row.className = 'rp-bar';
+        row.innerHTML = '<span class="lbl"></span><span class="trk"><span class="fill"></span></span><span class="val"></span>';
+        row.querySelector('.lbl').textContent = t(c[0]);
+        row.querySelector('.val').textContent = v + '%';
+        setTimeout(function () { row.querySelector('.fill').style.width = v + '%'; }, 250);
+        row.querySelector('.fill').dataset.band = v >= 75 ? 'good' : v >= 50 ? 'mid' : 'low';
+        $('bars').appendChild(row);
+      });
+
+    function fillList(el, items) {
+      el.innerHTML = '';
+      (items || []).filter(Boolean).forEach(function (x) { var li = document.createElement('li'); li.textContent = x; el.appendChild(li); });
+      if (!el.children.length) el.closest('.rp-card').classList.add('d-none');
     }
-    if (report) {
-      // Always prefer average of per-answer scores when available (fixes 0% after real interviews)
-      let score = Number(report.overallScore);
-      const ans = report.answers || [];
-      if (ans.length) {
-        const sum = ans.reduce((a, b) => a + (Number(b.score) || 0), 0);
-        const avg = Math.round(sum / ans.length);
-        if (avg > 0 && (!score || score === 0 || Math.abs(score - avg) > 25)) score = avg;
-        if ((!score || score === 0) && sum === 0) {
-          // Fallback from answer length so a real session never shows pure 0
-          const withText = ans.filter(a => String(a.answer || '').trim().length > 5);
-          if (withText.length) {
-            score = Math.max(25, Math.round(
-              withText.reduce((a, b) => a + Math.min(70, 20 + String(b.answer || '').split(/\s+/).length), 0) / withText.length
-            ));
-          }
-        }
-      }
-      if (score == null || isNaN(score)) score = 0;
-      score = Math.max(0, Math.min(100, Math.round(score)));
-      document.getElementById('overallScore').textContent = score;
-      document.getElementById('overallCircle').style.setProperty('--score', score);
-      document.getElementById('readiness').textContent = Utils.readinessLabel(score);
-      document.getElementById('reportMeta').textContent = `${report.setup?.position || 'Interview'} · ${report.setup?.difficulty || 'Medium'} · ${Math.floor((report.duration||0)/60)}m ${(report.duration||0)%60}s`;
-      // Category scores computed from the actual answers (fallback: derived from the overall score)
-      (function categoryScores() {
-        const clamp = n => Math.max(0, Math.min(100, Math.round(n)));
-        const avgOf = list => list.length ? list.reduce((a, b) => a + (Number(b.score) || 0), 0) / list.length : null;
-        const ofType = re => ans.filter(a => re.test(String(a.type || '')));
-        const words = a => String(a.answer || '').split(/\s+/).filter(Boolean).length;
-        const tech = avgOf(ofType(/technical|coding|system|domain/i));
-        const prob = avgOf(ofType(/scenario|coding|technical|gap|case/i));
-        const job  = avgOf(ofType(/resume|project|job|gap|hr|intro|closing/i));
-        // Communication: fuller answers with structure words score higher
-        let comm = null, conf = null;
-        if (ans.length) {
-          const avgWords = ans.reduce((a, b) => a + words(b), 0) / ans.length;
-          const structured = ans.filter(a => /for example|because|first|then|finally|result|so that|therefore|as a result/i.test(a.answer || '')).length / ans.length;
-          comm = clamp(35 + Math.min(35, avgWords * 1.1) + structured * 25);
-          const allText = ans.map(a => a.answer || '').join(' ').toLowerCase();
-          const total = Math.max(1, allText.split(/\s+/).length);
-          const hedges = (allText.match(/\b(um|uh|maybe|i think|i guess|not sure|kind of|sort of|probably)\b/g) || []).length;
-          conf = clamp(85 - (hedges / total) * 400 - (ans.filter(a => words(a) < 6).length / ans.length) * 30);
-        }
-        const set = (id, v, fallback) => { document.getElementById(id).textContent = clamp(v == null ? fallback : v) + '%'; };
-        set('techScore', tech, score + 2);
-        set('commScore', comm, score - 3);
-        set('psScore', prob, score + 4);
-        set('confScore', conf, score - 6);
-        set('jobScore', job, score + 7);
-      })();
+    fillList($('strengthsList'), report.strengths);
+    fillList($('improveList'), report.improvements);
+    fillList($('nextList'), report.nextSteps);
 
-      // Celebrate successful interview completion
+    // ---------- Per-question review
+    answers.forEach(function (a, i) {
+      var s = Math.round(Number(a.score) || 0);
+      var d = document.createElement('details'); d.className = 'rp-q'; if (i === 0) d.open = true;
+      var sm = document.createElement('summary');
+      sm.innerHTML = '<span class="num"></span><span class="qt"></span><span class="sc"></span>';
+      sm.querySelector('.num').textContent = i + 1;
+      sm.querySelector('.qt').textContent = a.question;
+      sm.querySelector('.sc').textContent = s;
+      sm.querySelector('.sc').dataset.band = s >= 75 ? 'good' : s >= 50 ? 'mid' : 'low';
+      d.appendChild(sm);
+      function block(label, text, cls) {
+        if (!text) return;
+        var b = document.createElement('div'); b.className = 'blk ' + (cls || '');
+        var h = document.createElement('div'); h.className = 'bl'; h.textContent = label;
+        var p = document.createElement('p'); p.textContent = text;
+        b.appendChild(h); b.appendChild(p); d.appendChild(b);
+      }
+      block(t('your_answer'), a.skipped ? t('skipped') : (a.answer || t('no_answer')), 'ans');
+      block(t('feedback'), a.evaluation, 'fb');
+      block(t('suggested'), a.betterAnswer, 'better');
+      $('answerReview').appendChild(d);
+    });
+
+    // ---------- PDF (bug 5: every language renders correctly)
+    $('pdfBtn').addEventListener('click', async function () {
+      var btn = this; btn.disabled = true;
+      var st = $('pdfStatus'); st.textContent = '…';
       try {
-        if (window.MockMasterConfetti && (report.answers || []).length) {
-          setTimeout(function () { MockMasterConfetti.blast({ duration: 3400, count: 180 }); }, 350);
+        var blob = await ReportPDF.build(report, { base: '../../', onProgress: function (p) { st.textContent = p + '%'; } });
+        var name = 'MockMaster-Report-' + String((report.setup && report.setup.position) || 'Interview').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-|-$/g, '').slice(0, 40) +
+          '-' + new Date(report.completedAt || Date.now()).toISOString().slice(0, 10) + '.pdf';
+        var file = null;
+        try { file = new File([blob], name, { type: 'application/pdf' }); } catch (_) {}
+        // Android app: the share sheet lets people save to Files/Drive or send on WhatsApp
+        if (file && navigator.canShare && navigator.canShare({ files: [file] }) && /Android|iPhone|iPad/i.test(navigator.userAgent)) {
+          try { await navigator.share({ files: [file], title: name }); st.textContent = ''; btn.disabled = false; return; } catch (e) { if (e && e.name === 'AbortError') { st.textContent = ''; btn.disabled = false; return; } }
         }
-      } catch (_) {}
-
-      // ---- Role-aware strengths / improvements / practice ----
-      (function buildRoleFeedback() {
-        const answers = report.answers || [];
-        const setup = report.setup || {};
-        const job = (window.Utils && Utils.getStored) ? (Utils.getStored(STORAGE_KEYS.job, null) || {}) : {};
-        const match = (window.Utils && Utils.getStored) ? (Utils.getStored(STORAGE_KEYS.match, { missing: [], matched: [] }) || { missing: [], matched: [] }) : { missing: [], matched: [] };
-        const resume = (window.Utils && Utils.getStored) ? (Utils.getStored(STORAGE_KEYS.resume, null) || {}) : {};
-        const position = setup.position || job.position || job.title || 'this role';
-        const domain = (window.InterviewQuestions && InterviewQuestions.detectDomain)
-          ? InterviewQuestions.detectDomain(position, job, resume, setup)
-          : 'general';
-
-        const weak = answers.filter(a => (a.score || 0) < 50);
-        const strong = answers.filter(a => (a.score || 0) >= 70);
-        const avgLen = answers.length
-          ? answers.reduce((s, a) => s + String(a.answer || '').split(/\s+/).filter(Boolean).length, 0) / answers.length
-          : 0;
-
-        const DOMAIN_LABEL = {
-          data: 'data analysis / SQL / BI',
-          frontend: 'frontend development',
-          backend: 'backend / APIs',
-          fullstack: 'full-stack development',
-          hr: 'HR / recruiting',
-          training: 'training & L&D',
-          qa: 'QA / testing',
-          devops: 'DevOps / cloud',
-          general: position
-        };
-        const domainLabel = DOMAIN_LABEL[domain] || position;
-
-        const PRACTICE = {
-          data: [
-            { t: 'SQL & Joins', n: 8 },
-            { t: 'Excel / Pivot tables', n: 6 },
-            { t: 'Tableau / Power BI', n: 6 },
-            { t: 'Statistics & KPIs', n: 5 },
-            { t: 'Behavioral (STAR)', n: 8 }
-          ],
-          frontend: [
-            { t: 'JavaScript core', n: 6 },
-            { t: 'React / UI', n: 8 },
-            { t: 'REST APIs', n: 5 },
-            { t: 'Behavioral (STAR)', n: 8 }
-          ],
-          backend: [
-            { t: 'REST & HTTP', n: 6 },
-            { t: 'Databases / SQL', n: 8 },
-            { t: 'Auth & security', n: 5 },
-            { t: 'Behavioral (STAR)', n: 8 }
-          ],
-          fullstack: [
-            { t: 'Frontend fundamentals', n: 5 },
-            { t: 'Backend & APIs', n: 6 },
-            { t: 'SQL basics', n: 5 },
-            { t: 'Behavioral (STAR)', n: 8 }
-          ],
-          hr: [
-            { t: 'Recruitment cycle', n: 6 },
-            { t: 'Employee relations', n: 5 },
-            { t: 'HR metrics', n: 4 },
-            { t: 'Behavioral (STAR)', n: 10 }
-          ],
-          training: [
-            { t: 'Curriculum design', n: 5 },
-            { t: 'Facilitation', n: 6 },
-            { t: 'Training measurement', n: 4 },
-            { t: 'Behavioral (STAR)', n: 8 }
-          ],
-          qa: [
-            { t: 'Test design', n: 6 },
-            { t: 'Bug life cycle', n: 4 },
-            { t: 'Automation basics', n: 5 },
-            { t: 'Behavioral (STAR)', n: 8 }
-          ],
-          devops: [
-            { t: 'CI/CD pipelines', n: 6 },
-            { t: 'Containers / cloud', n: 6 },
-            { t: 'Monitoring', n: 4 },
-            { t: 'Behavioral (STAR)', n: 8 }
-          ],
-          general: [
-            { t: 'Role fundamentals', n: 6 },
-            { t: 'Tools for ' + position, n: 5 },
-            { t: 'Behavioral (STAR)', n: 10 }
-          ]
-        };
-
-        // Strengths
-        const strengths = [];
-        if (strong.length) strengths.push('Solid answers on ' + strong.length + ' question(s) (score 70+)');
-        if (avgLen >= 25) strengths.push('Answers were detailed enough to show real thinking');
-        else if (avgLen >= 12) strengths.push('Communication was clear overall');
-        strengths.push('Completed a full mock interview for the ' + position + ' role');
-        if ((match.matched || []).length) {
-          strengths.push('Relevant skills for this role: ' + match.matched.slice(0, 3).join(', '));
-        } else {
-          strengths.push('Focused on ' + domainLabel + ' topics');
-        }
-        if (score >= 70) strengths.push('Good overall readiness for this level of interview');
-
-        // Improvements
-        const improve = [];
-        if (weak.length) {
-          improve.push('Strengthen weak areas (' + weak.length + ' low-scoring answers) — review suggested answers');
-        }
-        if (avgLen < 15) improve.push('Give longer answers with one concrete example from your experience');
-        improve.push('Use STAR (Situation–Task–Action–Result) for behavioral questions');
-        if ((match.missing || []).length) {
-          improve.push('Practice gaps for this JD: ' + match.missing.slice(0, 3).join(', '));
-        } else {
-          improve.push('Deepen ' + domainLabel + ' fundamentals and quantify results when possible');
-        }
-        improve.push('Keep introductions concise and achievement-focused');
-
-        // Practice badges — domain + missing skills
-        let practice = (PRACTICE[domain] || PRACTICE.general).slice();
-        (match.missing || []).slice(0, 3).forEach(function (s) {
-          if (!practice.some(function (p) { return p.t.toLowerCase().indexOf(String(s).toLowerCase()) >= 0; })) {
-            practice.unshift({ t: s, n: 5 });
-          }
-        });
-        // From weak question types
-        const weakTypes = {};
-        weak.forEach(function (a) {
-          const t = (a.type || 'technical');
-          weakTypes[t] = (weakTypes[t] || 0) + 1;
-        });
-        Object.keys(weakTypes).forEach(function (t) {
-          if (t === 'behavioral' || t === 'hr') {
-            // already have behavioral
-          } else if (t === 'coding') {
-            practice.unshift({ t: 'Coding practice', n: 6 });
-          }
-        });
-
-        const sl = document.getElementById('strengthsList');
-        const il = document.getElementById('improveList');
-        const pl = document.getElementById('practiceList');
-        if (sl) sl.innerHTML = strengths.slice(0, 5).map(function (x) { return '<li>' + (window.Utils && Utils.escapeHtml ? Utils.escapeHtml(x) : x) + '</li>'; }).join('');
-        if (il) il.innerHTML = improve.slice(0, 5).map(function (x) { return '<li>' + (window.Utils && Utils.escapeHtml ? Utils.escapeHtml(x) : x) + '</li>'; }).join('');
-        if (pl) {
-          pl.innerHTML = practice.slice(0, 6).map(function (p) {
-            const cls = /behavioral|STAR/i.test(p.t) ? 'badge-warning' : 'badge-primary';
-            return '<a href="../preparation/preparation-plan.html" class="badge-app ' + cls + ' text-decoration-none">' +
-              esc(p.t) + ' · ' + esc(p.n) + ' Qs</a>';
-          }).join('');
-        }
-      })();
-
-      const review = document.getElementById('answerReview');
-      review.innerHTML = (report.answers || []).map((a, i) => `
-        <div class="border-bottom pb-3 mb-3" style="border-color:var(--border)!important;">
-          <div class="d-flex justify-content-between align-items-start mb-2 gap-2">
-            <strong>Q${i+1}. ${esc(a.question)}</strong>
-            <span class="badge-app ${a.score >= 80 ? 'badge-success' : a.score >= 60 ? 'badge-warning' : 'badge-danger'} flex-shrink-0">${a.score}/100</span>
-          </div>
-          <p class="small text-muted mb-2"><strong>Your answer:</strong> ${esc((a.answer || '').slice(0, 400))}${(a.answer || '').length > 400 ? '…' : ''}</p>
-          <p class="small mb-1"><strong>Evaluation:</strong> ${esc(a.evaluation || 'Solid response. Could be more structured and include measurable outcomes from your experience.')}</p>
-          <details class="small">
-            <summary class="fw-semibold cursor-pointer">Suggested answer</summary>
-            <p class="mt-2 mb-0 p-2 rounded-app" style="background:var(--surface-hover);">
-              ${(function(){
-                var s = a.betterAnswer || a.idealAnswer || '';
-                var generic = !s || s.length < 50 ||
-                  /explain the concept briefly|structure your answer|concept → example|define the concept|strong answer should|A clear answer:\s*\(1\)|state the idea in simple words/i.test(s);
-                if (!generic) return esc(s);
-                if (window.InterviewQuestions && InterviewQuestions.getModelAnswer && a.question) {
-                  var m = InterviewQuestions.getModelAnswer(a.question);
-                  if (m && m.length > 40 && !/state the idea in simple words/i.test(m)) return m;
-                }
-                var topic = String(a.question || '').replace(/^(what is|explain|how would you|tell me about)\s+/i,'').slice(0,70);
-                return 'For "' + topic + '": explain in simple words, give one short example from your experience, and link it to this job.';
-              })()}
-            </p>
-          </details>
-        </div>
-      `).join('') || '<p class="text-muted">No answers recorded. Complete an interview to generate a report.</p>';
-
-      // Persist report for later download / history
-      try {
-        const key = 'ipa_reports_archive';
-        const arch = JSON.parse(localStorage.getItem(key) || '[]');
-        arch.unshift({ ...report, savedAt: new Date().toISOString() });
-        localStorage.setItem(key, JSON.stringify(arch.slice(0, 30)));
-      } catch (_) {}
-    } else {
-      // Try restore from archive
-      try {
-        const arch = JSON.parse(localStorage.getItem('ipa_reports_archive') || '[]');
-        if (arch[0]) {
-          sessionStorage.setItem('ipa_last_report', JSON.stringify(arch[0]));
-          location.reload();
-        }
-      } catch (_) {}
-    }
-  </script>
-
-  <script>
-    (function () {
-      var btn = document.getElementById('mmDownloadBtn');
-      if (!btn) return;
-
-      var bar = document.getElementById('mmDlBar');
-      var pctEl = document.getElementById('mmDlPct');
-      var statusEl = document.getElementById('mmDlStatus');
-      var labelEl = document.getElementById('mmDlLabel');
-      var busy = false;
-
-      function getReport() {
-        try {
-          var r = JSON.parse(sessionStorage.getItem('ipa_last_report') || 'null');
-          if (r) return r;
-          var arch = JSON.parse(localStorage.getItem('ipa_reports_archive') || '[]');
-          return arch[0] || {};
-        } catch (e) {
-          return {};
-        }
-      }
-
-      function getReportData() {
-        var report = getReport();
-        return {
-          score: report.overallScore != null ? report.overallScore : ((document.getElementById('overallScore') || {}).textContent || '—'),
-          meta: ((document.getElementById('reportMeta') || {}).textContent) || (report.setup && report.setup.position) || 'Interview',
-          readiness: ((document.getElementById('readiness') || {}).textContent) || '',
-          tech: ((document.getElementById('techScore') || {}).textContent) || '—',
-          comm: ((document.getElementById('commScore') || {}).textContent) || '—',
-          ps: ((document.getElementById('psScore') || {}).textContent) || '—',
-          conf: ((document.getElementById('confScore') || {}).textContent) || '—',
-          job: ((document.getElementById('jobScore') || {}).textContent) || '—',
-          answers: report.answers || [],
-          setup: report.setup || {}
-        };
-      }
-
-      function loadJsPdf() {
-        return new Promise(function (resolve, reject) {
-          if (window.jspdf && window.jspdf.jsPDF) return resolve(window.jspdf.jsPDF);
-          if (window.jsPDF) return resolve(window.jsPDF);
-          var urls = [
-            '/vendor/jspdf/jspdf.umd.min.js',
-            '/vendor/jspdf/jspdf.umd.min.js'
-          ];
-          var i = 0;
-          function tryNext() {
-            if (i >= urls.length) return reject(new Error('jsPDF CDN failed'));
-            var s = document.createElement('script');
-            s.src = urls[i++];
-            s.onload = function () {
-              var Ctor = (window.jspdf && window.jspdf.jsPDF) || window.jsPDF;
-              if (Ctor) resolve(Ctor);
-              else tryNext();
-            };
-            s.onerror = tryNext;
-            document.head.appendChild(s);
-          }
-          tryNext();
-        });
-      }
-
-      function downloadBlob(content, mime, filename) {
-        var blob = content instanceof Blob ? content : new Blob([content], { type: mime });
         var url = URL.createObjectURL(blob);
-        var a = document.createElement('a');
-        a.href = url;
-        a.download = filename;
-        a.style.display = 'none';
-        document.body.appendChild(a);
-        a.click();
-        setTimeout(function () {
-          URL.revokeObjectURL(url);
-          a.remove();
-        }, 1500);
+        var a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+        st.textContent = '✓';
+      } catch (e) {
+        console.error(e); st.textContent = (e && e.message) || 'Could not create the PDF.';
       }
+      btn.disabled = false;
+    });
 
-      function buildTextReport(data) {
-        var lines = [
-          'MOCKMASTER — Interview Report',
-          '================================',
-          '',
-          'Role / Session: ' + data.meta,
-          'Overall Score: ' + data.score + ' / 100',
-          'Readiness: ' + data.readiness,
-          '',
-          'Technical: ' + data.tech,
-          'Communication: ' + data.comm,
-          'Problem Solving: ' + data.ps,
-          'Confidence: ' + data.conf,
-          'Job Fit: ' + data.job,
-          '',
-          '--- Answer Review ---',
-          ''
-        ];
-        (data.answers || []).forEach(function (a, i) {
-          lines.push('Q' + (i + 1) + '. ' + (a.question || ''));
-          lines.push('Score: ' + (a.score != null ? a.score : '-') + '/100');
-          lines.push('Your Answer: ' + (a.answer || ''));
-          if (a.evaluation) lines.push('Evaluation: ' + a.evaluation);
-          if (a.betterAnswer) lines.push('Ideal Answer: ' + a.betterAnswer);
-          lines.push('');
-        });
-        lines.push('Generated by MockMaster · ' + new Date().toLocaleString());
-        lines.push('© 2026 MockMaster. All Rights Reserved.');
-        return lines.join(String.fromCharCode(10));
-      }
-
-      function buildPdf() {
-        return loadJsPdf().then(function (JsPDF) {
-          var data = getReportData();
-          var doc = new JsPDF({ unit: 'pt', format: 'a4' });
-          var pageW = doc.internal.pageSize.getWidth();
-          var pageH = doc.internal.pageSize.getHeight();
-          var margin = 48;
-          var headerH = 56;
-          var footerH = 40;
-          var contentTop = headerH + 28;
-          var contentBottom = pageH - footerH - 16;
-          var y = contentTop;
-
-          // Brand colors (light theme — print-friendly)
-          var primary = [43, 87, 72];       // #2B5748
-          var accent = [156, 176, 128];     // #9CB080
-          var ink = [39, 51, 56];           // #273338
-          var muted = [92, 107, 100];      // #5c6b64
-          var lightBg = [244, 246, 243];   // #f4f6f3
-
-          function drawWatermark() {
-            // Clearly visible diagonal "MockMaster" watermark on every page
-            var text = 'MockMaster';
-            doc.setFont('helvetica', 'bold');
-
-            function stamp(opacity, size, x, y, angle) {
-              try {
-                if (doc.GState && doc.setGState) {
-                  doc.saveGraphicsState();
-                  doc.setGState(new doc.GState({ opacity: opacity }));
-                }
-              } catch (_) {}
-              doc.setFontSize(size);
-              // Brand sage — dark enough to see on white, soft enough to read through
-              doc.setTextColor(90, 130, 100);
-              doc.text(text, x, y, { angle: angle || 32 });
-              try {
-                if (doc.restoreGraphicsState) doc.restoreGraphicsState();
-              } catch (_) {}
-            }
-
-            var tw = 0;
-            doc.setFontSize(58);
-            tw = doc.getTextWidth(text);
-            // Main center diagonal (most visible)
-            stamp(0.22, 58, (pageW - tw) / 2 + 8, pageH / 2 + 24, 32);
-            // Upper-left and lower-right repeats for full-page coverage
-            doc.setFontSize(40);
-            tw = doc.getTextWidth(text);
-            stamp(0.14, 40, margin + 12, pageH * 0.26, 32);
-            stamp(0.14, 40, pageW - margin - tw - 8, pageH * 0.74, 32);
-          }
-
-          function drawHeader() {
-            // Header bar
-            doc.setFillColor(primary[0], primary[1], primary[2]);
-            doc.rect(0, 0, pageW, headerH, 'F');
-            // Accent strip
-            doc.setFillColor(accent[0], accent[1], accent[2]);
-            doc.rect(0, headerH - 3, pageW, 3, 'F');
-            // Brand name
-            doc.setTextColor(255, 255, 255);
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(16);
-            doc.text('MockMaster', margin, 28);
-            // Subtitle
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(10);
-            doc.setTextColor(accent[0], accent[1], accent[2]);
-            doc.text('Interview Report', margin, 44);
-            // Date on right
-            doc.setTextColor(244, 246, 243);
-            doc.setFontSize(9);
-            var dateStr = new Date().toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-            var dw = doc.getTextWidth(dateStr);
-            doc.text(dateStr, pageW - margin - dw, 36);
-          }
-
-          function drawFooter(pageNum, totalPages) {
-            var fy = pageH - 22;
-            doc.setDrawColor(accent[0], accent[1], accent[2]);
-            doc.setLineWidth(0.6);
-            doc.line(margin, pageH - footerH + 8, pageW - margin, pageH - footerH + 8);
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(8);
-            doc.setTextColor(muted[0], muted[1], muted[2]);
-            doc.text('© 2026 MockMaster  ·  Design by KDRT IT Solutions LLP', margin, fy);
-            var pageLabel = 'Page ' + pageNum + ' of ' + totalPages;
-            var pw = doc.getTextWidth(pageLabel);
-            doc.text(pageLabel, pageW - margin - pw, fy);
-          }
-
-          function ensureSpace(needed) {
-            if (y + needed > contentBottom) {
-              doc.addPage();
-              drawWatermark();
-              drawHeader();
-              y = contentTop;
-            }
-          }
-
-          // First page chrome
-          drawWatermark();
-          drawHeader();
-
-          // —— Summary section ——
-          doc.setTextColor(ink[0], ink[1], ink[2]);
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(13);
-          doc.text('Summary', margin, y);
-          y += 6;
-          doc.setDrawColor(accent[0], accent[1], accent[2]);
-          doc.setLineWidth(1.2);
-          doc.line(margin, y, margin + 48, y);
-          y += 18;
-
-          doc.setFont('helvetica', 'normal');
-          doc.setFontSize(10);
-          doc.setTextColor(muted[0], muted[1], muted[2]);
-
-          var summaryLines = [
-            'Role / Session: ' + String(data.meta || '—'),
-            'Overall Score: ' + data.score + ' / 100',
-            'Readiness: ' + String(data.readiness || '—'),
-            'Technical: ' + data.tech + '   |   Communication: ' + data.comm,
-            'Problem Solving: ' + data.ps + '   |   Confidence: ' + data.conf + '   |   Job Fit: ' + data.job
-          ];
-          summaryLines.forEach(function (line) {
-            var wrapped = doc.splitTextToSize(line, pageW - margin * 2);
-            ensureSpace(wrapped.length * 13 + 4);
-            doc.setTextColor(ink[0], ink[1], ink[2]);
-            doc.text(wrapped, margin, y);
-            y += wrapped.length * 13 + 3;
-          });
-          y += 14;
-
-          // —— Answer Review ——
-          ensureSpace(30);
-          doc.setFont('helvetica', 'bold');
-          doc.setFontSize(13);
-          doc.setTextColor(ink[0], ink[1], ink[2]);
-          doc.text('Answer Review', margin, y);
-          y += 6;
-          doc.setDrawColor(accent[0], accent[1], accent[2]);
-          doc.setLineWidth(1.2);
-          doc.line(margin, y, margin + 72, y);
-          y += 18;
-
-          (data.answers || []).forEach(function (a, i) {
-            var q = 'Q' + (i + 1) + '. ' + (a.question || '');
-            var qLines = doc.splitTextToSize(q, pageW - margin * 2);
-            ensureSpace(qLines.length * 12 + 60);
-
-            doc.setFont('helvetica', 'bold');
-            doc.setFontSize(10);
-            doc.setTextColor(primary[0], primary[1], primary[2]);
-            doc.text(qLines, margin, y);
-            y += qLines.length * 12 + 4;
-
-            doc.setFont('helvetica', 'normal');
-            doc.setFontSize(9);
-            doc.setTextColor(muted[0], muted[1], muted[2]);
-            doc.text('Score: ' + (a.score != null ? a.score : '—') + ' / 100', margin, y);
-            y += 13;
-
-            var ans = 'Answer: ' + (a.answer || '—');
-            var aLines = doc.splitTextToSize(ans, pageW - margin * 2);
-            ensureSpace(aLines.length * 11 + 8);
-            doc.setTextColor(ink[0], ink[1], ink[2]);
-            doc.text(aLines, margin, y);
-            y += aLines.length * 11 + 5;
-
-            if (a.evaluation) {
-              var eLines = doc.splitTextToSize('Evaluation: ' + a.evaluation, pageW - margin * 2);
-              ensureSpace(eLines.length * 11 + 6);
-              doc.setTextColor(muted[0], muted[1], muted[2]);
-              doc.text(eLines, margin, y);
-              y += eLines.length * 11 + 5;
-            }
-
-            if (a.betterAnswer) {
-              var idealLabel = 'Ideal Answer (learn from this):';
-              var idealLines = doc.splitTextToSize(String(a.betterAnswer), pageW - margin * 2);
-              ensureSpace(idealLines.length * 11 + 20);
-              doc.setFont('helvetica', 'bold');
-              doc.setTextColor(primary[0], primary[1], primary[2]);
-              doc.text(idealLabel, margin, y);
-              y += 12;
-              doc.setFont('helvetica', 'normal');
-              doc.setTextColor(ink[0], ink[1], ink[2]);
-              doc.text(idealLines, margin, y);
-              y += idealLines.length * 11 + 12;
-            } else {
-              y += 10;
-            }
-          });
-
-          // Final note on last content area
-          ensureSpace(36);
-          y += 6;
-          doc.setDrawColor(accent[0], accent[1], accent[2]);
-          doc.setLineWidth(0.5);
-          doc.line(margin, y, pageW - margin, y);
-          y += 14;
-          doc.setFontSize(8);
-          doc.setTextColor(muted[0], muted[1], muted[2]);
-          doc.text('Generated by MockMaster · ' + new Date().toLocaleString(), margin, y);
-
-          // Apply footer on every page (header + watermark already drawn on first page and on each addPage)
-          var totalPages = doc.internal.getNumberOfPages();
-          for (var p = 1; p <= totalPages; p++) {
-            doc.setPage(p);
-            drawFooter(p, totalPages);
-          }
-
-          var stamp = new Date().toISOString().slice(0, 10);
-          var filename = 'MockMaster-Interview-Report-' + stamp + '.pdf';
-          try {
-            var blob = doc.output('blob');
-            downloadBlob(blob, 'application/pdf', filename);
-          } catch (e) {
-            doc.save(filename);
-          }
-          return true;
-        });
-      }
-
-      function animateProgress(durationMs, onDone) {
-        var start = performance.now();
-        function frame(now) {
-          var t = Math.min(1, (now - start) / durationMs);
-          var eased = 1 - Math.pow(1 - t, 3);
-          var pct = Math.round(eased * 100);
-          if (bar) bar.style.width = pct + '%';
-          if (pctEl) pctEl.textContent = pct + '%';
-          if (t < 1) requestAnimationFrame(frame);
-          else if (onDone) onDone();
-        }
-        requestAnimationFrame(frame);
-      }
-
-      function resetUI() {
-        btn.classList.remove('is-busy', 'is-done');
-        btn.style.pointerEvents = '';
-        if (bar) bar.style.width = '0%';
-        if (pctEl) pctEl.textContent = '0%';
-        if (labelEl) labelEl.textContent = 'Download';
-        if (statusEl) statusEl.textContent = '';
-        busy = false;
-      }
-
-      function startDownload() {
-        if (busy) return;
-        busy = true;
-        btn.classList.remove('is-done');
-        btn.classList.add('is-busy');
-        if (labelEl) labelEl.textContent = 'Downloading';
-        if (statusEl) statusEl.textContent = 'Generating PDF…';
-        if (bar) bar.style.width = '0%';
-        if (pctEl) pctEl.textContent = '0%';
-
-        var data = getReportData();
-        var stamp = new Date().toISOString().slice(0, 10);
-
-        animateProgress(1400, function () {
-          buildPdf()
-            .then(function () {
-              if (statusEl) statusEl.textContent = 'Download Complete';
-              if (labelEl) labelEl.textContent = 'Complete';
-              try {
-                if (window.MockMasterConfetti) MockMasterConfetti.blast({ duration: 2800, count: 140 });
-              } catch (_) {}
-            })
-            .catch(function (err) {
-              console.error('PDF failed, using TXT', err);
-              try {
-                downloadBlob(buildTextReport(data), 'text/plain;charset=utf-8', 'MockMaster-Interview-Report-' + stamp + '.txt');
-                if (statusEl) statusEl.textContent = 'Saved as TXT (PDF unavailable)';
-                if (labelEl) labelEl.textContent = 'Complete';
-                try {
-                  if (window.MockMasterConfetti) MockMasterConfetti.blast({ duration: 2400, count: 100 });
-                } catch (_) {}
-              } catch (err2) {
-                console.error(err2);
-                if (statusEl) statusEl.textContent = 'Download failed — try another browser';
-                if (labelEl) labelEl.textContent = 'Failed';
-              }
-            })
-            .finally(function () {
-              btn.classList.remove('is-busy');
-              btn.classList.add('is-done');
-              if (pctEl) pctEl.textContent = '100%';
-              if (bar) bar.style.width = '100%';
-              setTimeout(resetUI, 2000);
-            });
-        });
-      }
-
-      btn.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        startDownload();
-      });
-      btn.addEventListener('keydown', function (e) {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          startDownload();
-        }
-      });
-
-    })();
+    // ---------- Report AI content (Google Play AI-content policy)
+    $('aiReportBtn').addEventListener('click', async function () {
+      var st = $('aiReportStatus'), btn = this;
+      btn.disabled = true; st.textContent = 'Sending…';
+      try {
+        await DB.reportContent({ type: 'ai_report', ref: ((report.setup && report.setup.position) || 'report') + ' · ' + (report.cid || ''),
+          reason: $('aiReportReason').value, details: $('aiReportDetails').value });
+        st.textContent = 'Thanks — your report was sent.'; $('aiReportDetails').value = '';
+      } catch (e) { st.textContent = (e && e.message) || 'Could not send. Please try again.'; btn.disabled = false; }
+    });
+  })();
   </script>
-
-
   <script src="../../assets/js/auth-guard.js"></script>
   <script src="../../assets/js/global-loader.js"></script>
 </body>

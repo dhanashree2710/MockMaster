@@ -1,6 +1,6 @@
 /**
  * MockMaster — Hourglass Loader
- * Colors: #9CB080 · #618764 · #2B5748 · #273338 · gold #D4AF37
+ * Colors: #2DD4BF · #6D5DFC · #0D9488 · #13202B · gold #D4AF37
  *
  * Usage:
  *   <div class="hourglass-loader" role="status" aria-label="Loading"></div>
@@ -35,7 +35,7 @@
   );
   box-shadow:
     inset 0 0 0 1px rgba(255, 255, 255, 0.35),
-    0 0 0 1px rgba(43, 87, 72, 0.4);
+    0 0 0 1px rgba(13, 148, 136, 0.4);
 }
 
 /* Top bulb */
@@ -45,8 +45,8 @@
   clip-path: polygon(0 0, 100% 0, 70% 100%, 30% 100%);
   background: linear-gradient(
     180deg,
-    #9CB080 0%,
-    #9CB080 35%,
+    #2DD4BF 0%,
+    #2DD4BF 35%,
     transparent 70%
   );
   animation: sandDrain 2s ease-in-out infinite;
@@ -59,8 +59,8 @@
   clip-path: polygon(30% 0, 70% 0, 100% 100%, 0 100%);
   background: linear-gradient(
     0deg,
-    #618764 0%,
-    #618764 20%,
+    #6D5DFC 0%,
+    #6D5DFC 20%,
     transparent 55%
   );
   animation: sandFill 2s ease-in-out infinite;
@@ -74,7 +74,7 @@
   width: 10px;
   height: 10px;
   margin: -5px 0 0 -5px;
-  background: #2B5748;
+  background: #0D9488;
   border-radius: 2px;
   box-shadow: 0 0 0 1.5px #D4AF37;
   z-index: 2;
@@ -88,7 +88,7 @@
   width: 48px;
   height: 6px;
   margin-left: -24px;
-  background: linear-gradient(90deg, #2B5748, #618764, #2B5748);
+  background: linear-gradient(90deg, #0D9488, #6D5DFC, #0D9488);
   border-radius: 3px;
   box-shadow: 0 0 0 1.5px #D4AF37;
   z-index: 3;
@@ -103,15 +103,15 @@
 }
 
 @keyframes sandDrain {
-  0%, 10%  { background: linear-gradient(180deg, #9CB080 0%, #9CB080 55%, transparent 75%); }
-  40%, 50% { background: linear-gradient(180deg, #9CB080 0%, transparent 25%); }
-  60%, 100%{ background: linear-gradient(180deg, #9CB080 0%, #9CB080 55%, transparent 75%); }
+  0%, 10%  { background: linear-gradient(180deg, #2DD4BF 0%, #2DD4BF 55%, transparent 75%); }
+  40%, 50% { background: linear-gradient(180deg, #2DD4BF 0%, transparent 25%); }
+  60%, 100%{ background: linear-gradient(180deg, #2DD4BF 0%, #2DD4BF 55%, transparent 75%); }
 }
 
 @keyframes sandFill {
-  0%, 10%  { background: linear-gradient(0deg, #618764 0%, transparent 30%); }
-  40%, 50% { background: linear-gradient(0deg, #618764 0%, #618764 50%, transparent 70%); }
-  60%, 100%{ background: linear-gradient(0deg, #618764 0%, transparent 30%); }
+  0%, 10%  { background: linear-gradient(0deg, #6D5DFC 0%, transparent 30%); }
+  40%, 50% { background: linear-gradient(0deg, #6D5DFC 0%, #6D5DFC 50%, transparent 70%); }
+  60%, 100%{ background: linear-gradient(0deg, #6D5DFC 0%, transparent 30%); }
 }
 
 @media (prefers-reduced-motion: reduce) {

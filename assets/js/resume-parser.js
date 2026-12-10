@@ -12,9 +12,15 @@
     'IoT','Android','CRM','Salesforce','SAP','WordPress','Selenium','Jest'
   ];
 
+  // Every professional field's skills (physiotherapy, mechanical, finance, …) — see streams.js
+  if (window.Streams) {
+    Streams.allSkills().forEach(k => { if (!TECH_SKILLS.some(t => t.toLowerCase() === k.toLowerCase())) TECH_SKILLS.push(k); });
+  }
+
   const SOFT_SKILLS = [
     'Communication','Leadership','Teamwork','Problem Solving','Time Management','Collaboration',
-    'Mentoring','Presentation','Facilitation','Training','Coordination'
+    'Mentoring','Presentation','Facilitation','Training','Coordination','Negotiation','Adaptability',
+    'Critical Thinking','Attention to Detail','Decision Making','Customer Handling','Patient Education'
   ];
 
   function loadScript(src) {
@@ -26,6 +32,8 @@
     });
   }
 
+  let lastMeta = { pages: 0, emptyPages: 0 };
+
   async function extractTextFromPDF(file) {
     await loadScript('/vendor/pdfjs/pdf.min.js');
     pdfjsLib.GlobalWorkerOptions.workerSrc =
@@ -33,9 +41,12 @@
     const buf = await file.arrayBuffer();
     const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
     const parts = [];
+    lastMeta = { pages: pdf.numPages, emptyPages: 0 };
     for (let i = 1; i <= Math.min(pdf.numPages, 12); i++) {
       const page = await pdf.getPage(i);
       const content = await page.getTextContent();
+      const pageChars = content.items.reduce((n, it) => n + String(it.str || '').trim().length, 0);
+      if (pageChars < 20) lastMeta.emptyPages++;
       let lastY = null;
       let line = '';
       content.items.forEach((it) => {
@@ -62,6 +73,7 @@
 
   async function extractText(file) {
     const name = (file.name || '').toLowerCase();
+    lastMeta = { pages: 0, emptyPages: 0 };
     try {
       if (name.endsWith('.pdf')) return await extractTextFromPDF(file);
       if (name.endsWith('.docx')) return await extractTextFromDOCX(file);
@@ -88,7 +100,7 @@
   const SECTION_HEADERS = [
     ['summary', /^(professional\s+summary|summary|profile|objective|about\s+me)\b/i],
     ['competencies', /^(core\s+competencies|competencies|key\s+skills|skills|technical\s+skills|core\s+skills)\b/i],
-    ['experience', /^(professional\s+experience|work\s+experience|experience|employment|work\s+history)\b/i],
+    ['experience', /^(professional\s+experience|work\s+experience|clinical\s+experience|experience|employment|work\s+history|internships?|industrial\s+training)\b/i],
     ['education', /^(education|academic|qualifications|degrees)\b/i],
     ['projects', /^(projects|personal\s+projects|key\s+projects|portfolio)\b/i],
     ['certifications', /^(certifications|certificates|licenses)\b/i]
@@ -217,51 +229,50 @@
     return 0;
   }
 
+  const ROLE_WORDS = /\b(trainer|executive|developer|engineer|manager|analyst|intern|internship|consultant|officer|physiotherapist|therapist|nurse|doctor|resident|pharmacist|accountant|associate|assistant|teacher|lecturer|professor|designer|technician|supervisor|coordinator|specialist|representative|advisor|clerk|operator|lead|head|chef|architect|surveyor|auditor|recruiter|counsellor|counselor|agent|trainee|apprentice|founder|owner|volunteer)\b/i;
+  const MONTH = '(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\\.?';
+  const DATE_RANGE = new RegExp('((?:' + MONTH + '\\s*)?(?:19|20)\\d{2})\\s*(?:–|—|-|to)\\s*((?:' + MONTH + '\\s*)?(?:19|20)\\d{2}|present|current|till date|now)', 'i');
+
+  function splitRoleLine(line) {
+    let duration = '';
+    const dm = line.match(DATE_RANGE);
+    if (dm) { duration = dm[1] + ' – ' + dm[2]; line = (line.slice(0, dm.index) + line.slice(dm.index + dm[0].length)).trim(); }
+    line = line.replace(/[,|–—\-\s]+$/, '').trim();
+    let parts = line.split(/\s*(?:\||–|—|,|\s-\s|\bat\b|@)\s*/i).map(p => p.trim()).filter(Boolean);
+    let role = parts[0] || line, company = parts[1] || '', location = parts[2] || '';
+    // "Apollo Hospital, Intern Physiotherapist" → put the job title first
+    if (company && ROLE_WORDS.test(company) && !ROLE_WORDS.test(role)) { const t = role; role = company; company = t; }
+    return { role, company, duration, location };
+  }
+
   function parseExperience(sections) {
     const lines = sections.experience;
     const jobs = [];
     let current = null;
 
-    const roleRe = /^(.+?)\s*[|–—-]\s*(.+?)(?:\s*[|–—-]\s*(.+))?$/;
-    const dateRe = /\b((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4})\s*[–—\-to]+\s*((?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+\d{4}|Present|Current)/i;
-
     for (const raw of lines) {
-      const line = raw.replace(/^[●•\-\*]+\s*/, '').trim();
+      const bullet = /^[●•\-\*▪◦]/.test(raw);
+      const line = raw.replace(/^[●•\-\*▪◦]+\s*/, '').trim();
       if (!line) continue;
 
-      const dateMatch = line.match(dateRe);
-      // Role | Company
-      if (/trainer|executive|developer|engineer|manager|analyst|intern|consultant|officer/i.test(line) &&
-          (line.includes('|') || line.includes('–') || line.includes('-')) &&
-          line.length < 120 && !/^[●•]/.test(raw)) {
+      if (!bullet && ROLE_WORDS.test(line) && line.length < 140 && line.split(/\s+/).length <= 16) {
         if (current) jobs.push(current);
-        const parts = line.split(/\s*[|–—]\s*/).map(p => p.trim());
-        current = {
-          role: parts[0] || line,
-          company: parts[1] || '',
-          duration: '',
-          location: parts[2] || '',
-          responsibilities: []
-        };
+        current = Object.assign(splitRoleLine(line), { responsibilities: [] });
         continue;
       }
-
-      if (dateMatch) {
-        if (!current) current = { role: 'Role', company: '', duration: '', responsibilities: [] };
-        current.duration = dateMatch[1] + ' – ' + dateMatch[2];
-        if (/Pune|Mumbai|Remote|Delhi|Bengaluru/i.test(line)) {
-          const loc = line.match(/\b(Pune|Mumbai|Remote|Delhi|Bengaluru)\b/i);
-          if (loc) current.location = loc[1];
-        }
+      const dm = line.match(DATE_RANGE);
+      if (dm && line.length < 60 && current && !current.duration) {
+        current.duration = dm[1] + ' – ' + dm[2];
         continue;
       }
-
-      if (current && line.length > 15) {
-        current.responsibilities.push(line);
+      if (!current && !bullet && line.length < 100) {
+        current = Object.assign(splitRoleLine(line), { responsibilities: [] });
+        continue;
       }
+      if (current && line.length > 15) current.responsibilities.push(line);
     }
     if (current) jobs.push(current);
-    return jobs;
+    return jobs.slice(0, 8);
   }
 
   function parseEducation(sections) {
@@ -329,7 +340,7 @@
     }
     if (!currentRole) currentRole = 'Professional';
 
-    return {
+    const out = {
       name: name || 'Candidate',
       email,
       phone,
@@ -354,8 +365,80 @@
       extractedFromFile: true,
       fileName: fileName || '',
       rawTextPreview: text.slice(0, 2000),
+      rawText: text.slice(0, 12000),
       rawTextLength: text.length
     };
+    if (window.Streams) {
+      const st = Streams.detectFromProfile(out);
+      out.stream = st.id;
+      out.streamName = st.name;
+      out.streamConfidence = st.confidence;
+    }
+    return out;
+  }
+
+  /**
+   * Decide whether an uploaded document is a usable resume.
+   * Rejects blank/scanned PDFs, tiny files, assignments, reports, invoices and other
+   * unrelated documents, with a message the user can act on.
+   * @returns {{ok:boolean, code:string, message:string, score:number, anti:number}}
+   */
+  function validateResume(text, meta, file) {
+    meta = meta || {};
+    const name = String((file && file.name) || '').toLowerCase();
+    const size = Number((file && file.size) || 0);
+    const t = normalize(text || '');
+    const words = t.split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w));
+    const fail = (code, message) => ({ ok: false, code, message, score: 0, anti: 0 });
+
+    if (/\.doc$/.test(name)) return fail('doc_format', 'Old Word (.doc) files cannot be read. Please save your resume as PDF or DOCX and upload again.');
+    if (!/\.(pdf|docx)$/.test(name)) return fail('type', 'Please upload your resume as a PDF or DOCX file.');
+    if (size && size > 5 * 1024 * 1024) return fail('too_big', 'This file is larger than 5 MB. Please upload a smaller PDF or DOCX.');
+    if (size && size < 1024) return fail('too_small', 'This file is empty or damaged. Please upload your actual resume.');
+    if (meta.pages && t.length < 150) {
+      return fail(meta.emptyPages >= meta.pages ? 'scanned' : 'blank',
+        meta.emptyPages >= meta.pages
+          ? 'This PDF has no readable text — it is blank or a scanned image. Please upload a text-based PDF (export it from Word or Google Docs) or a DOCX.'
+          : 'We could not find enough text in this file. Please upload your complete resume.');
+    }
+    if (words.length < 60) return fail('too_short', 'This document has too little text to be a resume (' + words.length + ' words). Please upload your complete resume.');
+    if (meta.pages && meta.pages > 8) return fail('too_long', 'This document has ' + meta.pages + ' pages. A resume is usually 1–3 pages — please upload your resume, not a report or thesis.');
+
+    const low = t.toLowerCase();
+    let score = 0, anti = 0;
+    const hits = [];
+    if (findEmail(t)) { score += 2; hits.push('email'); }
+    if (findPhone(t) || /\+?\d[\d\s-]{8,}\d/.test(t)) { score += 2; hits.push('phone'); }
+    const heads = ['education', 'qualification', 'experience', 'internship', 'skills', 'projects', 'objective', 'summary', 'profile',
+      'certification', 'achievements', 'declaration', 'languages known', 'hobbies', 'personal details', 'work history', 'employment'];
+    let headHits = 0;
+    heads.forEach(h => { if (new RegExp('(^|\\n)\\s*[•●\\-*]?\\s*' + h + '\\b', 'i').test(t)) headHits++; });
+    score += Math.min(5, headHits);
+    const dateRanges = (t.match(/\b(19|20)\d{2}\s*(-|–|—|to)\s*((19|20)\d{2}|present|current|till date|now)\b/gi) || []).length;
+    score += Math.min(2, dateRanges);
+    if (/\b(b\.?\s?tech|b\.?\s?e\.?|m\.?\s?tech|bpt|mpt|mbbs|b\.?\s?sc|m\.?\s?sc|b\.?\s?com|m\.?\s?com|bba|mba|bca|mca|b\.?\s?pharm|b\.?\s?ed|llb|diploma|bachelor|master|ph\.?\s?d|ssc|hsc|10th|12th|gnm|iti)\b/i.test(t)) score += 1;
+    if (/linkedin\.com|github\.com|portfolio/i.test(t)) score += 1;
+    if (/\b(resume|curriculum vitae|\bcv\b|biodata)\b/i.test(low)) score += 1;
+
+    const ANTI = [
+      /\bassignment\s*(no\.?|number|#|\d)/i, /\bsubmitted\s+(to|by)\b/i, /\broll\s*(no|number)\b/i, /\benrol(l)?ment\s*(no|number)\b/i,
+      /(^|\n)\s*(q|que|question)\s*\.?\s*\d+[.):]/i, /(^|\n)\s*ans(wer)?\s*[.:-]/i, /\bpractical\s*no\.?\s*\d/i, /\bexperiment\s*no\.?\s*\d/i,
+      /(^|\n)\s*aim\s*:/i, /(^|\n)\s*theory\s*:/i, /\btable of contents\b/i, /(^|\n)\s*chapter\s+\d+/i, /\bbibliography\b/i,
+      /\babstract\b[\s\S]{0,40}\bintroduction\b/i, /\blab(oratory)? manual\b/i, /\btax invoice\b|\binvoice\s*(no|number)\b|\bbill to\b/i,
+      /\bterms and conditions\b/i, /\bmarks?\s*obtained\b|\bmax(imum)?\s*marks\b/i, /\bcertificate of completion\b|\bthis is to certify\b/i
+    ];
+    ANTI.forEach(re => { if (re.test(t)) anti += 2; });
+
+    const net = score - anti;
+    if (anti >= 4 && net < 6) {
+      return { ok: false, code: 'not_resume', score, anti,
+        message: 'This looks like an assignment, report, certificate or other document — not a resume. Please upload your resume (CV).' };
+    }
+    if (score < 4 || net < 3) {
+      return { ok: false, code: 'not_resume', score, anti,
+        message: 'We could not find resume details in this file (contact details, education, experience or skills). Please upload your resume (CV).' };
+    }
+    return { ok: true, code: 'ok', message: '', score, anti, signals: hits };
   }
 
   async function parseResumeFile(file) {
@@ -374,8 +457,18 @@
         rawTextLength: 0
       };
     }
-    return parseResumeText(rawText, file.name);
+    const parsed = parseResumeText(rawText, file.name);
+    parsed.validation = validateResume(rawText, lastMeta, file);
+    return parsed;
   }
 
-  window.ResumeParser = { extractText, parseResumeText, parseResumeFile };
+  /** Extract + validate in one step; never throws */
+  async function inspectFile(file) {
+    let text = '';
+    try { text = await extractText(file); } catch (_) {}
+    const v = validateResume(text, lastMeta, file);
+    return { text, meta: Object.assign({}, lastMeta), validation: v };
+  }
+
+  window.ResumeParser = { extractText, parseResumeText, parseResumeFile, validateResume, inspectFile };
 })();

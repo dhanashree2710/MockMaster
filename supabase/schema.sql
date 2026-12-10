@@ -232,7 +232,7 @@ CREATE INDEX IF NOT EXISTS idx_sessions_user ON public.interview_sessions (user_
 -- ------------------------------------------------------------
 -- Migrations for databases created by older versions of this file
 -- ------------------------------------------------------------
-ALTER TABLE public.users DROP COLUMN IF EXISTS password_hash;
+-- password_hash is kept as a read-protected mirror of auth.users (see MIGRATION_2026_12_launch.sql)
 
 -- users.id must match auth.users.id (NOT VALID = don't check old rows)
 DO $$

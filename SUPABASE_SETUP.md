@@ -6,16 +6,30 @@ or create a new one and paste its **Project URL** + **anon public** key there.
 The anon key is public by design; security comes from RLS.
 
 ## 2. Run the database script
-SQL Editor → paste the **whole** `supabase/schema.sql` → Run.
+* **Your current database (already has users):** SQL Editor → paste the whole
+  `supabase/MIGRATION_2026_12_launch.sql` → Run. It keeps every user and their password,
+  creates their Supabase Auth accounts, fixes the password-reset bug and locks down RLS.
+  The two checks at the bottom must return **0 rows** (a few legacy emails in the first
+  check is fine — they are repaired automatically on that user's next sign-in).
+* **Brand-new project:** run `supabase/schema.sql`, then `supabase/MIGRATION_2026_12_launch.sql`.
+* Safe to run again.
 
-* Read the comment block at the top first. Old test users made with the previous
-  custom login cannot sign in any more (passwords now live in Supabase Auth).
-  Delete them (`DELETE FROM public.users;`) or have them sign up again.
-* At the bottom the script prints every policy. **You must see no policy for role
-  `anon`, and nothing named `demo_*` or `*_for_login`.**
-* The script only touches MockMaster tables. If this project also hosts another app
-  (e.g. a course platform with `profiles`, `courses`, `purchases`…), check **those**
-  tables have RLS enabled too: *Table Editor → each table → "RLS enabled"*.
+## 2b. Password reset e-mail (required)
+Password reset now proves the user owns the e-mail (the old "email + new password"
+reset let anyone take over any account and is switched off).
+1. **Authentication → Emails → SMTP Settings:** add a real SMTP sender (Resend, Brevo,
+   Amazon SES, Zoho…). Supabase's built-in sender only mails your own team, so real users
+   would never get the code.
+2. **Authentication → Email Templates → Reset Password:** make the body include the code:
+   ```html
+   <h2>Reset your MockMaster password</h2>
+   <p>Your code is: <strong style="font-size:22px;letter-spacing:4px">{{ .Token }}</strong></p>
+   <p>Or tap: <a href="{{ .ConfirmationURL }}">reset my password</a></p>
+   <p>If you did not ask for this, ignore this e-mail.</p>
+   ```
+3. **Authentication → URL Configuration:** Site URL = `https://YOUR-HOST`, and add
+   `https://YOUR-HOST/pages/reset-password.html` to Redirect URLs.
+4. Test: Forgot password → code arrives → set new password → sign in with it ✔, old one ✘.
 
 ## 3. Deploy the edge functions (AI + payments)
 
@@ -32,7 +46,7 @@ supabase secrets set ALLOWED_ORIGIN=https://YOUR-HOST      # your real domain
 * Use `rzp_test_…` keys while testing, then switch to live keys and run
   `python3 scripts/configure.py --razorpay-key rzp_live_xxx`.
 
-**Forgot password** — see PASSWORD_RESET_GUIDE.md.
+**AI model:** `AI_MODEL` (default `llama-3.3-70b-versatile`). Test a Tamil and a Hindi interview before launch; if the questions read unnaturally, switch to a stronger multilingual model your provider offers. Limits: `AI_MAX_PER_HOUR` (40) / `AI_MAX_PER_DAY` (150) per user; one interview uses about 5 calls.
 
 ## 4. Test checklist (do this before submitting)
 1. Sign up → new row in Table Editor → `users` → dashboard (no email link).

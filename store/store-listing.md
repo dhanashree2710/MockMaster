@@ -2,7 +2,7 @@
 
 **App name (max 30):** MockMaster: AI Interview Coach
 **Short description (max 80):**
-Practice job interviews with AI, match your resume to roles, and track progress.
+AI mock interviews for every career, in English and 9 Indian languages.
 
 **Full description (max 4000):**
 MockMaster helps you walk into interviews prepared.
@@ -13,11 +13,14 @@ WHAT YOU CAN DO
 • Resume analysis – see the skills, experience and projects found in your resume
 • Resume ↔ job match – get a match score, strengths and the skills you are missing
 • Preparation plan – a focused to-do list for the role you are targeting
-• AI mock interviews – questions tailored to your resume and the job, from easy to hard, in a friendly, professional or strict style
+• AI mock interviews for every field – engineering, physiotherapy, nursing, medicine, pharmacy, accounting, banking, sales, HR, teaching, law, design, hospitality, logistics, IT and more. Questions come from YOUR resume and the job description
+• Field-specific interview types – e.g. clinical cases for physiotherapists, design & manufacturing for mechanical engineers, accounting & tax for commerce graduates
+• Stuck on a question? Tap "I don't understand" and the interviewer explains it in simple words
 • Speak or type your answers – voice answers use your device's speech recognition
-• Instant feedback & reports – clarity, relevance, depth and delivery scores with improvement tips
+• Detailed report – overall score, relevance, depth, clarity and delivery, feedback and a suggested answer for every question, downloadable as PDF in your language
+• Never lose progress – close the app or refresh mid-interview and continue exactly where you left off
 • Progress tracking – see how your scores improve over time
-• Practice in 10 Indian languages for the interviewer voice (English, Hindi, Marathi, Tamil, Telugu, Bengali, Gujarati, Kannada, Punjabi, Urdu)
+• Interview in your language – English, Hindi, Marathi, Gujarati, Bengali, Tamil, Telugu, Kannada, Malayalam, Punjabi, plus Odia, Urdu, Assamese and international languages with an internet connection
 
 PRIVACY FIRST
 Your resume file is read on your device; only the extracted text is saved to your account. You can delete your account and all data at any time from Settings.

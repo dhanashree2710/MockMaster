@@ -15,9 +15,9 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const MODEL = Deno.env.get("AI_MODEL") ?? "llama-3.3-70b-versatile";
 const ALLOWED_ORIGIN = Deno.env.get("ALLOWED_ORIGIN") ?? "*";
 
-const MAX_PER_HOUR = 20;
-const MAX_PER_DAY = 80;
-const MAX_CHARS = 24000;
+const MAX_PER_HOUR = Number(Deno.env.get("AI_MAX_PER_HOUR") ?? 40);   // ~5 calls per interview
+const MAX_PER_DAY = Number(Deno.env.get("AI_MAX_PER_DAY") ?? 150);
+const MAX_CHARS = 32000;
 
 const cors = {
   "Access-Control-Allow-Origin": ALLOWED_ORIGIN,
@@ -92,6 +92,7 @@ Deno.serve(async (req) => {
     body: JSON.stringify({
       model: MODEL,
       temperature,
+      max_tokens: 8000,               // Indian-language output uses many tokens
       response_format: { type: "json_object" },
       messages,
     }),

@@ -205,14 +205,30 @@
 
   function toList(v) { return Array.isArray(v) ? v : (v ? String(v).split(/[,;|]/) : []); }
 
+  function langInfo(code) {
+    var I = global.InterviewI18n;
+    var l = I ? I.lang(code || 'en') : { code: 'en', name: 'English', native: 'English' };
+    return l;
+  }
+  function langInstruction(code) {
+    var l = langInfo(code);
+    if (l.code === 'en') return 'Write in clear, simple English.';
+    return 'Write in ' + l.name + ' (' + l.native + ') using its native script — NOT in English and NOT transliterated in Latin letters. ' +
+      'Keep names of tools, software, tests, standards and proper nouns (e.g. "AutoCAD", "TENS", "GST", "React") in English as they appear in the resume. ' +
+      'Use natural, polite, spoken ' + l.name + ' that a real interviewer in India would use.';
+  }
+  function streamOf(ctx) {
+    var id = (ctx.setup && ctx.setup.stream) || (ctx.resume && ctx.resume.stream) ||
+      (global.Streams ? Streams.detectFromProfile(ctx.resume || {}, ctx.job || {}).id : 'general');
+    return global.Streams ? Streams.get(id) : { id: id, name: id, skills: [] };
+  }
+
   function resumeSkillList(resume) {
     if (!resume) return [];
     var sk = resume.skills || {};
-    var all = [].concat(
-      toList(Array.isArray(sk) ? sk : null),
-      toList(sk.technical), toList(sk.tools), toList(sk.frameworks), toList(sk.languages),
-      toList(sk.databases), toList(sk.soft)
-    ).map(function (x) { return String(x).trim(); }).filter(Boolean);
+    var all = [].concat(toList(Array.isArray(sk) ? sk : null));
+    Object.keys(sk).forEach(function (k) { if (!Array.isArray(sk)) all = all.concat(toList(sk[k])); });
+    all = all.map(function (x) { return String(typeof x === 'string' ? x : (x && x.name) || '').trim(); }).filter(Boolean);
     var seen = {}; return all.filter(function (x) { var k = x.toLowerCase(); if (seen[k]) return false; seen[k] = 1; return true; });
   }
 
@@ -220,7 +236,7 @@
     if (!resume) return 'No resume on file.';
     var skills = resumeSkillList(resume).slice(0, 40);
     var exp = (resume.experience || []).slice(0, 5).map(function (e) {
-      var bits = (e.role || '') + ' at ' + (e.company || '') + ' (' + (e.duration || '') + ')';
+      var bits = [e.role, e.company].filter(Boolean).join(' at ') + (e.duration ? ' (' + e.duration + ')' : '');
       var resp = (e.responsibilities || e.highlights || []).slice(0, 5).map(function (r) { return String(r).slice(0, 200); });
       if (resp.length) bits += ' — ' + resp.join('; ');
       return bits;
@@ -228,123 +244,117 @@
     var projects = (resume.projects || []).slice(0, 6).map(function (p) {
       var tech = Array.isArray(p.tech) ? p.tech.join(', ') : (p.tech || '');
       var desc = String(p.description || (p.highlights || []).join('; ') || '').slice(0, 300);
-      return (p.name || '') + (tech ? ' [tech: ' + tech + ']' : '') + (desc ? ' — ' + desc : '');
+      return (p.name || '') + (tech ? ' [tools: ' + tech + ']' : '') + (desc ? ' — ' + desc : '');
     });
-    var edu = (resume.education || []).slice(0, 2).map(function (e) {
-      return [e.degree, e.field, e.institution].filter(Boolean).join(', ');
+    var edu = (resume.education || []).slice(0, 3).map(function (e) {
+      return [e.degree, e.field, e.institution || e.university, e.year].filter(Boolean).join(', ');
     });
     var certs = toList(resume.certifications).slice(0, 5).map(function (c) { return typeof c === 'string' ? c : (c.name || ''); });
-    return [
+    var structured = [
       'Name: ' + (resume.name || ''),
-      'Current role: ' + (resume.currentRole || ''),
-      'Experience years: ' + (resume.experienceYears || ''),
-      'Career level: ' + (resume.careerLevel || ''),
+      'Headline / current role: ' + (resume.currentRole || resume.headline || ''),
+      'Experience years: ' + (resume.experienceYears || 0),
+      resume.summary ? 'Summary: ' + String(resume.summary).slice(0, 500) : '',
       'Skills: ' + skills.join(', '),
       'Experience:\n- ' + (exp.join('\n- ') || 'none listed'),
       'Projects:\n- ' + (projects.join('\n- ') || 'none listed'),
       edu.length ? 'Education: ' + edu.join(' | ') : '',
       certs.filter(Boolean).length ? 'Certifications: ' + certs.filter(Boolean).join(', ') : ''
     ].filter(Boolean).join('\n');
+    // Parsers miss sections in unusual layouts; the raw text keeps the AI grounded in the real resume.
+    var raw = String(resume.rawText || resume.rawTextPreview || '').replace(/\s+/g, ' ').trim().slice(0, 3500);
+    return raw ? structured + '\n\nRESUME TEXT (verbatim excerpt):\n' + raw : structured;
   }
 
   function jobSummary(job) {
-    if (!job) return 'No job description.';
-    var skills = (job.skills || job.requiredSkills || []).slice(0, 15);
-    var preferred = (job.preferredSkills || []).slice(0, 8);
-    var resp = (job.responsibilities || []).slice(0, 6);
+    if (!job || !(job.position || job.title || job.description || job.raw_text)) return 'No job description provided — use the target position and the resume.';
+    var skills = toList(job.skills || job.requiredSkills || job.skills_required).slice(0, 15);
+    var preferred = toList(job.preferredSkills).slice(0, 8);
+    var resp = toList(job.responsibilities).slice(0, 6);
     return [
       'Position: ' + (job.position || job.title || ''),
       'Company: ' + (job.company || ''),
       'Experience required: ' + (job.experience || ''),
       'Required skills: ' + skills.join(', '),
-      'Preferred skills: ' + preferred.join(', '),
-      'Responsibilities: ' + resp.join('; '),
-      'Description: ' + String(job.description || job.raw_text || '').slice(0, 1500)
-    ].join('\n');
+      preferred.length ? 'Preferred skills: ' + preferred.join(', ') : '',
+      resp.length ? 'Responsibilities: ' + resp.join('; ') : '',
+      'Description: ' + String(job.description || job.raw_text || '').slice(0, 2000)
+    ].filter(Boolean).join('\n');
+  }
+
+  function previouslyAsked(position) {
+    try {
+      if (global.InterviewQuestions && InterviewQuestions.getUsedQuestionsForJob) return InterviewQuestions.getUsedQuestionsForJob(position).slice(0, 30);
+    } catch (_) {}
+    return [];
   }
 
   /**
-   * Core Question Agent — builds varied interview questions from resume + JD.
+   * Question agent: builds the interview from resume + JD, in the chosen language,
+   * for the candidate's professional field and the chosen interview type.
    */
   async function generateQuestions(ctx) {
-    var resume = ctx.resume;
-    var job = ctx.job;
-    var setup = ctx.setup || {};
+    var resume = ctx.resume, job = ctx.job, setup = ctx.setup || {};
     var num = Math.min(15, Math.max(5, Number(setup.numQuestions) || 10));
-    var position = setup.position || (job && (job.position || job.title)) || 'the target role';
-    var type = setup.type || 'Technical + HR';
+    var stream = streamOf(ctx);
+    var position = setup.position || (job && (job.position || job.title)) || (resume && resume.currentRole) || stream.name;
+    var typeObj = global.Streams ? Streams.typeById(stream.id, setup.typeId || 'mixed') : { id: 'mixed', label: setup.type || 'Full interview' };
     var difficulty = setup.difficulty || 'Medium';
     var style = setup.style || 'Professional';
-    var language = setup.language || 'en';
+    var code = setup.language || 'en';
+    var nProj = Math.min(2, ((resume && resume.projects) || []).length);
+    var isIT = stream.id === 'it_software' || stream.id === 'data';
 
-    var nProj = Math.min(3, ((resume && resume.projects) || []).length);
+    var typeGuide = {
+      mixed: 'a complete interview: introduction, resume/experience, field knowledge, practical/case questions, one scenario, one behavioural (STAR), motivation, closing',
+      hr: 'an HR / behavioural interview: introduction, strengths and weaknesses, teamwork, conflict, pressure, ethics, motivation, career goals, closing — few or no technical questions',
+      scenario: 'a situational interview: realistic on-the-job scenarios from this field and the JD ("what would you do if…"), plus one behavioural question'
+    }[typeObj.id] || ('a focused "' + typeObj.label + '" interview for this field: mostly questions on ' + typeObj.label + ', plus an introduction and a closing question');
+
     var system = [
-      'You are a senior hiring manager running a REAL interview for the position: "' + position + '".',
-      'Write the exact questions you would ask THIS candidate, using ONLY facts from the CANDIDATE RESUME and JOB DESCRIPTION below.',
+      'You are an experienced interviewer in the field of ' + stream.name + ', interviewing a candidate for the position "' + position + '".',
+      'Write the exact questions you would ask THIS candidate, based on the CANDIDATE RESUME and the JOB DESCRIPTION.',
       '',
-      'HARD RULES',
-      '1. Every question must be relevant to the target position "' + position + '". Skip resume skills that are irrelevant to that position.',
-      '2. Structure (in this order, adapt to the count): Q1 intro tailored to the role; then 1-2 questions on a REAL job from the resume (name the company and role); then ' +
-        (nProj ? ('questions on ' + nProj + ' DIFFERENT resume projects — name each project and mention its tech/what it did, ask about design decisions, challenges, trade-offs, your own contribution; ') : 'no project questions (resume lists none); ') +
-        'then practical skill questions; then 1 scenario from a JD responsibility; then 1 behavioral (STAR) tied to something in the resume; then motivation; last = closing.',
-      '3. Skill questions: pick skills listed on BOTH resume and JD first, then JD-only skills (ask as a "how would you approach / how quickly could you learn" gap question), then remaining resume skills relevant to the role. ONE question per skill. Each must be a practical, specific question about that skill (a real task, debugging, design choice, trade-off) — not just "What is X?".',
-      '4. Do NOT mention any project, company, tool or skill that is not in the resume or job description. Do not invent facts about the candidate.',
-      '5. For non-technical roles do NOT force coding or tools the role does not use.',
-      '6. Difficulty "' + difficulty + '": ' + (/hard/i.test(difficulty) ? 'deep, trade-off and edge-case questions' : /easy/i.test(difficulty) ? 'fundamentals and simple practical questions' : 'practical, intermediate depth') + '. Style: ' + style + '. Language: ' + language + '.',
-      '7. NEVER repeat or paraphrase any previously asked question if a list is provided.',
-      '8. Each question is ONE clear question (max 2 sentences). No numbering, no multi-part lists.',
-      '9. "basedOn" = the exact skill, project name, company or JD responsibility the question targets (copied from the resume/JD). Use "" only for intro, behavioral, motivation (hr) and closing questions.',
-      '10. "idealAnswer" = 2-4 sentence outline of what a strong answer to THAT question must contain. For resume/project questions use only facts present in the resume; never invent numbers.',
-      '11. Return strict JSON only (no markdown):',
-      '   { "questions": [ { "question": string, "type": "intro|resume|project|technical|behavioral|scenario|hr|coding|gap|closing", "level": "basic|intermediate|advanced", "basedOn": string, "idealAnswer": string } ] }',
-      '12. Uniqueness token: ' + Date.now() + '.'
+      'RULES',
+      '1. FIELD: The candidate works in ' + stream.name + '. Every role-specific question must be one a real ' + stream.name + ' interviewer would ask.' +
+        (isIT ? '' : ' Do NOT ask about programming, software development, coding, databases or other IT topics unless the resume or job description explicitly lists them.'),
+      '2. INTERVIEW TYPE: ' + typeGuide + '.',
+      '3. GROUNDING: Use the candidate\'s real experience, projects, education and skills. Name the actual company, project, treatment, machine, tool or subject from the resume/JD when you ask about it. ' +
+        (nProj ? 'Ask about ' + nProj + ' of their real projects/case work. ' : '') +
+        'Never invent facts about the candidate. Do not ask about skills that are in neither the resume nor the JD, except "how would you learn X" for a JD requirement they lack.',
+      '4. QUALITY: One clear question per item (max 2 sentences), practical and specific — real situations, decisions, trade-offs, safety, quality, patients/clients/customers as relevant to this field. Not "What is X?" definitions only.',
+      '5. DIFFICULTY "' + difficulty + '": ' + (/hard/i.test(difficulty) ? 'deep, edge-case and judgement questions' : /easy/i.test(difficulty) ? 'fundamentals and simple practical questions suitable for a fresher' : 'practical, intermediate depth') + '. Interviewer style: ' + style + '.',
+      '6. LANGUAGE: ' + langInstruction(code) + ' This applies to "question", "explain" and "idealAnswer".',
+      '7. "basedOn": the exact skill / project / company / JD duty the question targets, COPIED in its original wording from the resume or JD. Use "" for intro, behavioural, motivation and closing questions.',
+      '8. "explain": 1-3 simple sentences that tell a nervous candidate what the question is really asking and what a good answer should cover — without giving the answer itself.',
+      '9. "idealAnswer": 2-4 sentences outlining what a strong answer contains (use only real resume facts; never invent numbers).',
+      '10. Do not repeat or paraphrase any question in the PREVIOUSLY ASKED list.',
+      'Return strict JSON only:',
+      '{ "questions": [ { "question": string, "type": "intro|resume|project|technical|practical|scenario|behavioral|hr|gap|closing", "level": "basic|intermediate|advanced", "basedOn": string, "explain": string, "idealAnswer": string } ] }'
     ].join('\n');
 
-    var prevAsked = [];
-    try {
-      if (global.InterviewQuestions && InterviewQuestions.getUsedQuestionsForJob) {
-        prevAsked = InterviewQuestions.getUsedQuestionsForJob(position).slice(0, 40);
-      } else {
-        var jobKey = String(position || 'general').toLowerCase().slice(0, 80).replace(/\W+/g, '_');
-        prevAsked = JSON.parse(localStorage.getItem('mm_used_questions_' + jobKey) || '[]').slice(0, 40);
-      }
-    } catch (_) {}
-
+    var prev = previouslyAsked(position);
     var user = [
       'Target position: ' + position,
-      'Interview type: ' + type,
-      'Difficulty: ' + difficulty,
-      'Interviewer style: ' + style,
-      'Number of questions to generate: ' + num,
-      'Uniqueness seed: ' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+      'Field: ' + stream.name,
+      'Interview type: ' + typeObj.label,
+      'Number of questions: ' + num + ' (first = introduction, last = closing)',
+      'Interview language: ' + langInfo(code).name,
+      'Seed: ' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
       '',
-      '=== CANDIDATE RESUME ===',
-      resumeSummary(resume),
-      '',
-      '=== JOB DESCRIPTION ===',
-      jobSummary(job),
-      '',
-      prevAsked.length
-        ? ('=== PREVIOUSLY ASKED (do NOT repeat or paraphrase) ===\n' + prevAsked.map(function (q, i) { return (i + 1) + '. ' + q; }).join('\n') + '\n')
-        : '',
-      'Generate exactly ' + num + ' UNIQUE interview questions for the "' + position + '" position.',
-      'Ground them in the candidate\'s real projects, experience and skills above and in the job description.',
-      'Do NOT invent topics, projects or tools that are not in the resume or job description.'
+      '=== CANDIDATE RESUME ===', resumeSummary(resume), '',
+      '=== JOB DESCRIPTION ===', jobSummary(job), '',
+      prev.length ? '=== PREVIOUSLY ASKED (do not repeat) ===\n' + prev.map(function (q, i) { return (i + 1) + '. ' + q; }).join('\n') + '\n' : '',
+      'Generate exactly ' + num + ' questions now.'
     ].join('\n');
 
-    var data = await chat(
-      [
-        { role: 'system', content: system },
-        { role: 'user', content: user }
-      ],
-      0.7
-    );
+    var data = await chat([{ role: 'system', content: system }, { role: 'user', content: user }], 0.7);
 
-    var corpus = (resumeSummary(resume) + ' ' + jobSummary(job) + ' ' + position).toLowerCase();
-    var GROUNDED = { resume: 1, project: 1, technical: 1, coding: 1, gap: 1, scenario: 1 };
+    var corpus = (resumeSummary(resume) + ' ' + jobSummary(job) + ' ' + position + ' ' + stream.name + ' ' + (stream.skills || []).join(' ')).toLowerCase();
+    var GROUNDED = { resume: 1, project: 1, gap: 1 };
     function grounded(q) {
       if (!GROUNDED[q.type]) return true;
-      var b = String(q.basedOn || '').toLowerCase().replace(/[^a-z0-9+#.\s]/g, ' ').trim();
+      var b = String(q.basedOn || '').toLowerCase().replace(/[^\p{L}\p{N}+#.\s]/gu, ' ').trim();
       if (!b) return false;
       if (corpus.indexOf(b) !== -1) return true;
       var toks = b.split(/\s+/).filter(function (t) { return t.length > 2; });
@@ -353,79 +363,77 @@
     var list = (data.questions || data.items || []).map(function (q, i) {
       return {
         id: i + 1,
-        question: String(q.question || q.text || q || '').trim(),
-        type: q.type || 'technical',
+        question: String(q.question || q.text || '').trim(),
+        type: String(q.type || 'technical').toLowerCase(),
         level: q.level || 'intermediate',
-        basedOn: String(q.basedOn || q.skill || '').trim(),
-        idealAnswer: q.idealAnswer || q.betterAnswer || q.modelAnswer || '',
-        domain: 'ai',
-        source: getConfig().provider
+        basedOn: String(q.basedOn || '').trim(),
+        explain: String(q.explain || q.explanation || '').trim(),
+        idealAnswer: String(q.idealAnswer || q.modelAnswer || '').trim(),
+        lang: code, stream: stream.id, source: 'ai'
       };
-    }).filter(function (q) {
-      return q.question && q.question.length > 8 && grounded(q);
-    });
+    }).filter(function (q) { return q.question && q.question.length > 8 && grounded(q); });
 
-    if (!list.length) throw new Error('No questions in AI response');
+    // Language guard: a non-Latin language must not come back in English
+    if (code !== 'en' && /^(hi|mr|gu|bn|ta|te|kn|ml|pa|or|ur|as|ar|ja|zh)$/.test(code)) {
+      var nonLatin = list.filter(function (q) { return /[^\u0000-ɏ\s\d.,?!'"()\-–—:;\/]/.test(q.question); }).length;
+      if (nonLatin < Math.ceil(list.length * 0.7)) throw new Error('AI answered in the wrong language');
+    }
+    if (list.length < Math.min(5, num)) throw new Error('Too few questions in AI response');
 
-    // Safety net: drop anything the candidate has already been asked, top up from local banks
-    try {
-      if (global.InterviewQuestions && InterviewQuestions.usedIndex) {
-        var fresh = prevAsked.length
-          ? list.filter(function (q) { return InterviewQuestions.usedIndex(q.question, prevAsked) < 0; })
-          : list.slice();
-        // Shuffle so repeated attempts do not get the same order
-        for (var si = fresh.length - 1; si > 0; si--) {
-          var sj = Math.floor(Math.random() * (si + 1));
-          var tmp = fresh[si]; fresh[si] = fresh[sj]; fresh[sj] = tmp;
-        }
-        if (fresh.length < num && InterviewQuestions.buildInterviewQuestions) {
-          var local = InterviewQuestions.buildInterviewQuestions(ctx) || [];
-          local.forEach(function (q) {
-            if (fresh.length < num && InterviewQuestions.usedIndex(q.question, prevAsked) < 0
-                && !fresh.some(function (f) { return f.question === q.question; })) {
-              fresh.push(q);
-            }
-          });
-        }
-        // If still short, allow oldest-asked back in last
-        if (fresh.length < num && prevAsked.length) {
-          list.forEach(function (q) {
-            if (fresh.length < num && !fresh.some(function (f) { return f.question === q.question; })) fresh.push(q);
-          });
-        }
-        if (fresh.length) list = fresh;
+    // Top up from the offline builder if the model returned fewer than requested
+    if (list.length < num && global.InterviewEngine) {
+      var local = InterviewEngine.buildLocalQuestions(ctx);
+      for (var i = 0; i < local.length && list.length < num; i++) {
+        if (local[i].type !== 'intro' && local[i].type !== 'closing' && local[i].lang === code) list.splice(list.length - 1, 0, local[i]);
       }
-    } catch (_) {}
-    return list.slice(0, num);
+    }
+    if (list.length > num) {                       // keep the closing question last
+      var lastQ = list[list.length - 1];
+      list = lastQ.type === 'closing' ? list.slice(0, num - 1).concat([lastQ]) : list.slice(0, num);
+    }
+    return list.map(function (q, i) { q.id = i + 1; return q; });
+  }
+
+  /** Explain the CURRENT question in simple words (same language). Does not answer it. */
+  async function explainQuestion(ctx) {
+    var code = (ctx.setup && ctx.setup.language) || 'en';
+    var stream = streamOf(ctx);
+    var system = [
+      'You help a nervous job candidate understand an interview question. Field: ' + stream.name + '.',
+      'Explain what the question means and what the interviewer wants to hear, in 2-4 short, simple sentences.',
+      'Do NOT replace the question with a different one, do NOT just repeat it, and do NOT give a full model answer.',
+      'If the question contains a technical term, explain that term in one simple phrase.',
+      ctx.previous ? 'The candidate already saw this explanation and still did not understand, so make it simpler and use an everyday example:\n"' + ctx.previous + '"' : '',
+      langInstruction(code),
+      'Return strict JSON only: { "explanation": string }'
+    ].filter(Boolean).join('\n');
+    var user = 'Interview question: "' + ctx.question + '"' + (ctx.basedOn ? '\nIt is about: ' + ctx.basedOn : '') +
+      '\nTarget position: ' + ((ctx.setup && ctx.setup.position) || stream.name);
+    var data = await chat([{ role: 'system', content: system }, { role: 'user', content: user }], 0.4);
+    var text = String(data.explanation || data.text || '').trim();
+    if (!text) throw new Error('Empty explanation');
+    return text;
   }
 
   /**
-   * Grade ANSWERS against their own questions, with the candidate's resume and the JD as context.
-   * ctx = { resume, job, setup, answers:[{question,type,basedOn,answer}] }
-   * Returns an array aligned with ctx.answers: { score, evaluation, betterAnswer, strengths, improvement }
-   * Done in batches of 5 to stay inside the per-user AI rate limit (1 call per 5 answers).
+   * Grade ANSWERS against their own questions, with resume + JD as context.
+   * Feedback and suggested answers come back in the interview language.
    */
   async function gradeAnswers(ctx) {
     var answers = ctx.answers || [];
-    var position = (ctx.setup && ctx.setup.position) || (ctx.job && (ctx.job.position || ctx.job.title)) || 'the target role';
-    var difficulty = (ctx.setup && ctx.setup.difficulty) || 'Medium';
-    var language = (ctx.setup && ctx.setup.language) || 'en';
+    var setup = ctx.setup || {};
+    var stream = streamOf(ctx);
+    var position = setup.position || (ctx.job && (ctx.job.position || ctx.job.title)) || stream.name;
+    var code = setup.language || 'en';
     var system = [
-      'You are a strict but fair interviewer-evaluator for the position "' + position + '" (difficulty: ' + difficulty + ').',
-      'For EACH numbered question/answer pair, judge the candidate\'s answer against THAT question only.',
-      '',
-      'SCORING (0-100): correctness and relevance to the question (50%), depth and specifics (25%), structure and clarity (15%), use of a concrete example from their own experience (10%).',
-      'Empty, "I don\'t know", or off-topic answers must score below 30. A correct but shallow answer scores 40-60. Only complete, accurate, example-backed answers exceed 80.',
-      '',
-      'For each item return:',
-      '- "evaluation": 2-3 sentences, specific to THEIR answer: what was correct, what was missing or wrong, what to add. Never generic praise.',
-      '- "betterAnswer": a model answer the candidate could give to THAT exact question, in first person, 80-160 words. It must directly answer the question asked (not a different topic). For technical questions be accurate and include a short concrete example. For resume/project questions build it from the candidate\'s REAL resume facts (project names, tech, responsibilities) and use placeholders like "[add your measurable result]" instead of inventing numbers. For behavioral questions use STAR. For intro questions write a 60-90 second pitch tailored to the role and their resume.',
-      '- "strengths": array of 0-2 short phrases (only if truly shown in their answer).',
-      '- "improvement": one short, actionable sentence.',
-      '',
-      'Write evaluation, strengths, improvement and betterAnswer in language code "' + language + '".',
-      'Return strict JSON only: { "results": [ { "index": number, "score": number, "evaluation": string, "betterAnswer": string, "strengths": [string], "improvement": string } ] }',
-      'Return exactly one result per input item, using the same "index".'
+      'You are a strict but fair interviewer-evaluator in ' + stream.name + ' for the position "' + position + '" (difficulty: ' + (setup.difficulty || 'Medium') + ').',
+      'Judge each answer against ITS OWN question only. The candidate may answer in ' + langInfo(code).name + ' or English; judge the content, not the language.',
+      'SCORING 0-100: correctness and relevance (50%), depth and specifics (25%), structure and clarity (15%), a concrete example from their own experience (10%).',
+      'Skipped, empty, "I don\'t know" or off-topic answers score below 25. Correct but shallow: 40-60. Above 80 only for complete, accurate, example-backed answers.',
+      'Also give three sub-scores 0-100: "relevance", "depth", "clarity".',
+      'For each item return "evaluation" (2-3 specific sentences about THEIR answer: what was right, what was missing), "betterAnswer" (a first-person model answer to THAT question, 70-150 words, built from the candidate\'s real resume facts with placeholders like [your result] instead of invented numbers; STAR for behavioural), "strengths" (0-2 short phrases actually shown), "improvement" (one actionable sentence).',
+      'LANGUAGE for evaluation, betterAnswer, strengths and improvement: ' + langInstruction(code),
+      'Return strict JSON only: { "results": [ { "index": number, "score": number, "relevance": number, "depth": number, "clarity": number, "evaluation": string, "betterAnswer": string, "strengths": [string], "improvement": string } ] } — one result per item, same index.'
     ].join('\n');
 
     var out = new Array(answers.length);
@@ -434,12 +442,12 @@
 
     await Promise.all(batches.map(async function (batch) {
       var user = [
-        '=== CANDIDATE RESUME ===', resumeSummary(ctx.resume), '',
-        '=== JOB DESCRIPTION ===', jobSummary(ctx.job), '',
+        '=== CANDIDATE RESUME ===', resumeSummary(ctx.resume).slice(0, 5000), '',
+        '=== JOB DESCRIPTION ===', jobSummary(ctx.job).slice(0, 2500), '',
         '=== QUESTIONS AND ANSWERS ===',
         batch.map(function (it) {
           return 'ITEM ' + it.idx + '\nType: ' + (it.a.type || 'general') + (it.a.basedOn ? '\nTargets: ' + it.a.basedOn : '') +
-            '\nQuestion: ' + it.a.question + '\nCandidate answer: ' + (String(it.a.answer || '').trim().slice(0, 1800) || '(empty)');
+            '\nQuestion: ' + it.a.question + '\nCandidate answer: ' + (it.a.skipped ? '(skipped)' : (String(it.a.answer || '').trim().slice(0, 1800) || '(empty)'));
         }).join('\n\n')
       ].join('\n');
       try {
@@ -447,11 +455,13 @@
         (data.results || []).forEach(function (r) {
           var idx = Number(r.index);
           if (isNaN(idx) || idx < 0 || idx >= answers.length) return;
-          var better = String(r.betterAnswer || r.suggested || '').trim();
+          var clamp = function (n, d) { n = Math.round(Number(n)); return isNaN(n) ? d : Math.max(0, Math.min(100, n)); };
+          var score = clamp(r.score, 0);
           out[idx] = {
-            score: Math.max(0, Math.min(100, Math.round(Number(r.score) || 0))),
+            score: score,
+            relevance: clamp(r.relevance, score), depth: clamp(r.depth, score), clarity: clamp(r.clarity, score),
             evaluation: String(r.evaluation || '').trim(),
-            betterAnswer: better.length > 40 ? better : '',
+            betterAnswer: String(r.betterAnswer || '').trim().length > 30 ? String(r.betterAnswer).trim() : '',
             strengths: Array.isArray(r.strengths) ? r.strengths.map(String).slice(0, 2) : [],
             improvement: String(r.improvement || '').trim()
           };
@@ -463,10 +473,34 @@
     return out;
   }
 
+  /** One-paragraph summary + top strengths/improvements, in the interview language */
+  async function summarizeInterview(ctx) {
+    var setup = ctx.setup || {};
+    var code = setup.language || 'en';
+    var stream = streamOf(ctx);
+    var system = [
+      'You are an interview coach in ' + stream.name + '. Summarise this mock interview for the candidate.',
+      'Return strict JSON only: { "summary": string (3-4 sentences, encouraging but honest), "strengths": [3 short phrases], "improvements": [3 short, specific actions], "nextSteps": [3 concrete practice tasks for the next week] }',
+      langInstruction(code)
+    ].join('\n');
+    var user = 'Position: ' + (setup.position || stream.name) + '\nOverall score: ' + ctx.overallScore + '/100\n\n' +
+      (ctx.answers || []).map(function (a, i) {
+        return (i + 1) + '. [' + (a.score != null ? a.score : '?') + '] Q: ' + a.question + '\n   A: ' + (a.skipped ? '(skipped)' : String(a.answer || '').slice(0, 400)) +
+          (a.improvement ? '\n   Fix: ' + a.improvement : '');
+      }).join('\n');
+    var data = await chat([{ role: 'system', content: system }, { role: 'user', content: user.slice(0, 14000) }], 0.4);
+    return {
+      summary: String(data.summary || '').trim(),
+      strengths: (data.strengths || []).map(String).slice(0, 4),
+      improvements: (data.improvements || []).map(String).slice(0, 4),
+      nextSteps: (data.nextSteps || []).map(String).slice(0, 4)
+    };
+  }
+
   /** Single-answer helper (kept for compatibility) */
   async function evaluateAnswer(ctx) {
     var res = await gradeAnswers({
-      resume: ctx.resume, job: ctx.job, setup: { position: ctx.position },
+      resume: ctx.resume, job: ctx.job, setup: { position: ctx.position, language: ctx.language },
       answers: [{ question: ctx.question, type: ctx.type, basedOn: ctx.basedOn, answer: ctx.answer }]
     });
     var r = res[0] || {};
@@ -477,25 +511,23 @@
     if (isConfigured()) {
       try {
         var qs = await generateQuestions(ctx);
-        if (qs && qs.length) return { questions: qs, source: getConfig().provider };
+        if (qs && qs.length) return { questions: qs, source: 'ai' };
       } catch (err) {
-        console.warn('[MockMaster AI] falling back to local banks:', err);
+        console.warn('[MockMaster AI] falling back to offline questions:', err && err.message);
+        if (err && err.status === 429) return { questions: InterviewEngine.buildLocalQuestions(ctx), source: 'offline', reason: 'rate_limit' };
       }
     }
-    if (global.InterviewQuestions && InterviewQuestions.buildInterviewQuestions) {
-      return {
-        questions: InterviewQuestions.buildInterviewQuestions(ctx),
-        source: 'local'
-      };
-    }
-    return { questions: [{ id: 1, type: 'intro', question: 'Tell me about yourself and your background.' },{ id: 2, type: 'behavioral', question: 'Describe a challenge you faced at work and how you handled it.' },{ id: 3, type: 'hr', question: 'Why are you interested in this role?' },{ id: 4, type: 'closing', question: 'Do you have any questions for me?' }], source: 'generic' };
+    return { questions: global.InterviewEngine ? InterviewEngine.buildLocalQuestions(ctx) : [], source: 'offline' };
   }
 
   global.OpenAIInterview = {
     isConfigured: isConfigured,
     generateQuestions: generateQuestions,
+    explainQuestion: explainQuestion,
     evaluateAnswer: evaluateAnswer,
     gradeAnswers: gradeAnswers,
-    buildQuestionsSmart: buildQuestionsSmart
+    summarizeInterview: summarizeInterview,
+    buildQuestionsSmart: buildQuestionsSmart,
+    _resumeSummary: resumeSummary
   };
 })(window);
