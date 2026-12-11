@@ -32,3 +32,11 @@
 * Offline (AI unreachable) interviews in non-English languages use translated templates; field-knowledge questions offline are English-only, so non-English offline interviews lean on resume/skill/behavioural questions.
 * Translations were written for clarity; have a native speaker review them before marketing in that language.
 * PDF text is an image (not selectable) — the price of correct rendering for every script.
+
+## Update — 11 Dec 2026
+* **Login fixed** even before the database update: if Supabase sign-in fails but the password matches the account in the database, the user is signed in. After running `MIGRATION_2026_12_launch.sql` every account gets a proper Supabase login (needed for AI questions and cloud saving).
+* **Forgot password without e-mail**: email + registered mobile number + new password → changed immediately. Sign-up now requires a mobile number; users can add/update it in Profile. Support can reset any account in SQL Editor: `select public.admin_set_password('user@example.com','NewPass123');`
+* **ATS resume builder** (`pages/resume/generate-from-jd.html`): filled from the uploaded resume, job-keyword match, ATS checklist, AI improve (no invented facts), Classic/Modern templates, real-text PDF and Word (.docx) download.
+* Dashboard skill readiness, preparation plan and job page now use the user's own field and scores (no more sample IT data).
+* Profile page saves name and mobile number to the account (it used to sign the user out).
+* Responsive check: no page scrolls sideways at 360 px, 768 px or 1280 px.

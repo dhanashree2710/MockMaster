@@ -86,6 +86,7 @@
   <script src="../../assets/js/theme.js"></script>
   <script src="../../assets/js/utils.js"></script>
   <script src="../../assets/js/app.js"></script>
+  <script src="../../assets/js/streams.js"></script>
   <script src="../../assets/js/interview-questions.js"></script>
   <script>
     (function () {
@@ -195,6 +196,23 @@
       }
       if (/react|javascript|frontend|html|css/i.test(missBlob) && planKey === 'general') {
         planKey = 'frontend';
+      }
+
+      // Non-IT fields (physiotherapy, mechanical, finance, nursing …): build the plan from the field itself
+      const streamInfo = window.Streams ? Streams.detectFromProfile(resume, job) : null;
+      const sid = resume.stream || (streamInfo && streamInfo.id) || 'general';
+      if (window.Streams && sid !== 'it_software' && sid !== 'data' && sid !== 'general') {
+        const st = Streams.get(sid);
+        const topics = st.types.slice(0, 3);
+        const ex = (cat) => { const q = (st.bank[cat] || [])[0]; return q ? ' Practise: "' + q + '"' : ''; };
+        PLANS.__stream = topics.map((t, i) => ({ day: i + 1, title: t.label, desc: 'Revise the core ' + st.name.toLowerCase() + ' topics for this area and prepare one real example.' + ex(t.cats[0]) }))
+          .concat([
+            { day: topics.length + 1, title: 'Skill Gaps', desc: 'Close the gaps in the job description: ' + ((match.missing || []).slice(0, 3).join(', ') || 'review required skills') },
+            { day: topics.length + 2, title: 'Situations & Behavioural', desc: 'STAR answers for difficult situations at work.' + ex('scenario') },
+            { day: topics.length + 3, title: 'Your Experience Stories', desc: 'Prepare 2–3 stories from your resume (internship, projects, patients/clients/sites).' },
+            { day: topics.length + 4, title: 'Full Mock Interview', desc: 'End-to-end ' + st.name + ' mock with the AI interviewer' }
+          ]).slice(0, 7).map((d, i) => Object.assign(d, { day: i + 1 }));
+        planKey = '__stream';
       }
 
       const plan = PLANS[planKey] || PLANS.general;

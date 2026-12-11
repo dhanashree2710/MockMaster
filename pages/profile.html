@@ -29,14 +29,21 @@
       <div class="card-app">
         <div class="card-body">
           <div class="mb-3">
-            <label class="form-label-app">Full Name</label>
+            <label class="form-label-app" for="name">Full name</label>
             <input type="text" class="form-control form-control-app" id="name" data-user-name>
           </div>
           <div class="mb-3">
-            <label class="form-label-app">Email</label>
-            <input type="email" class="form-control form-control-app" id="email">
+            <label class="form-label-app" for="email">Email</label>
+            <input type="email" class="form-control form-control-app" id="email" readonly aria-readonly="true">
+            <div class="form-text small">Your sign-in email cannot be changed here.</div>
           </div>
-          <button class="btn-primary-app" id="saveBtn">Save Changes</button>
+          <div class="mb-3">
+            <label class="form-label-app" for="phone">Mobile number</label>
+            <input type="tel" class="form-control form-control-app" id="phone" inputmode="numeric" maxlength="16" placeholder="10-digit mobile number">
+            <div class="form-text small">Needed to reset your password if you forget it — keep it up to date.</div>
+          </div>
+          <button class="btn-primary-app" id="saveBtn" type="button">Save changes</button>
+          <span class="small ms-2" id="saveStatus" role="status"></span>
         </div>
       </div>
     </div>
@@ -61,13 +68,45 @@
   <script src="../assets/js/utils.js"></script>
   <script src="../assets/js/app.js"></script>
   <script>
-    const u = Utils.getUser();
-    document.getElementById('name').value = u.name || '';
-    document.getElementById('email').value = u.email || '';
-    document.getElementById('saveBtn').addEventListener('click', () => {
-      Utils.setStored(STORAGE_KEYS.user, { name: document.getElementById('name').value, email: document.getElementById('email').value });
-      Utils.showToast('Profile saved', 'success');
+  (async function () {
+    const $ = (id) => document.getElementById(id);
+    const u = Utils.getUser() || {};
+    $('name').value = u.name || '';
+    $('email').value = u.email || '';
+    const sess = (window.DB && DB.getSession && DB.getSession()) || null;
+    try {
+      if (sess && sess.userId && DB.getProfile) {
+        const p = await DB.getProfile(sess.userId);
+        if (p) { $('name').value = p.full_name || $('name').value; $('email').value = p.email || $('email').value; $('phone').value = p.phone || ''; }
+      }
+    } catch (e) { console.warn('profile load', e); }
+
+    $('saveBtn').addEventListener('click', async () => {
+      const name = $('name').value.trim();
+      let digits = $('phone').value.replace(/\D/g, '');
+      if (digits.length === 12 && digits.startsWith('91')) digits = digits.slice(2);
+      if (digits.length === 11 && digits.startsWith('0')) digits = digits.slice(1);
+      if (name.length < 2) return Utils.showToast('Please enter your full name', 'warning');
+      if (digits && digits.length !== 10) return Utils.showToast('Mobile number must be 10 digits', 'warning');
+      $('saveBtn').disabled = true; $('saveStatus').textContent = 'Saving…';
+      try {
+        if (sess && sess.userId) await DB.updateProfile(sess.userId, { full_name: name, phone: digits || null });
+        // keep the local session in step (do NOT replace it — that would sign the user out)
+        const s = Utils.getStored('mm_session', null);
+        if (s) { s.fullName = name; Utils.setStored('mm_session', s); }
+        const lu = Utils.getStored(STORAGE_KEYS.user, null);
+        if (lu) { lu.name = name; Utils.setStored(STORAGE_KEYS.user, lu); }
+        document.querySelectorAll('[data-user-name-text]').forEach(n => { n.textContent = name; });
+        $('saveStatus').textContent = '';
+        Utils.showToast('Profile saved', 'success');
+      } catch (e) {
+        console.warn(e);
+        $('saveStatus').textContent = '';
+        Utils.showToast('Could not save: ' + ((e && e.message) || 'please try again'), 'error');
+      }
+      $('saveBtn').disabled = false;
     });
+  })();
   </script>
   <script src="../assets/js/auth-guard.js"></script>
   <script src="../assets/js/global-loader.js"></script>

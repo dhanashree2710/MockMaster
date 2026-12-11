@@ -13,8 +13,9 @@
 --        by a trigger, so nothing can drift apart again.
 --     -> Existing users get their Auth account created from their existing
 --        bcrypt hash (no password change needed, no data lost).
---  2. Security: "reset with only an email" (anyone could take over any account)
---     is switched OFF. Reset now uses the e-mailed code/link from Supabase Auth.
+--  2. Forgot password WITHOUT e-mail: e-mail + registered mobile number + new
+--     password updates the password at once (reset_password_direct).
+--     "Reset with only an email" (anyone could take over any account) is OFF.
 --  3. Security: password hashes are no longer readable through the public API;
 --     strict per-user RLS on every table.
 --  4. Adds the tables the app/edge functions expect but your DB was missing
@@ -291,21 +292,94 @@ begin
   perform public._create_auth_user(u.id, em, encode(gen_random_bytes(24), 'hex'), u.full_name, u.phone);
 end $$;
 
+-- ---------------------------------------------------------------------------
+-- 7b) Forgot password WITHOUT e-mail: e-mail + the mobile number saved on the
+--     account + new password. Updates the password immediately (Auth and the
+--     public.users mirror). 5 wrong tries per e-mail per 24 h, then locked.
+-- ---------------------------------------------------------------------------
+create or replace function public.reset_password_direct(p_email text, p_phone text, p_password text)
+returns jsonb
+language plpgsql security definer set search_path = public, extensions, auth as $$
+declare
+  em text := lower(trim(coalesce(p_email, '')));
+  given text := right(regexp_replace(coalesce(p_phone, ''), '\D', '', 'g'), 10);
+  saved text;
+  u public.users%rowtype;
+  h text;
+begin
+  if em !~ '^[^\s@]+@[^\s@]+\.[^\s@]+$' then
+    return jsonb_build_object('ok', false, 'error', 'Enter a valid email address.');
+  end if;
+  if length(coalesce(p_password, '')) < 8 or octet_length(p_password) > 72 then
+    return jsonb_build_object('ok', false, 'error', 'New password must be 8–72 characters.');
+  end if;
+  if length(given) <> 10 then
+    return jsonb_build_object('ok', false, 'error', 'Enter the 10-digit mobile number saved on your account.');
+  end if;
+  if (select count(*) from public.password_reset_log
+       where email = em and kind = 'reset_fail' and at > now() - interval '24 hours') >= 5 then
+    return jsonb_build_object('ok', false, 'error', 'Too many wrong attempts. Try again after 24 hours or contact info@kdrtit.in.');
+  end if;
+
+  select * into u from public.users where lower(email) = em limit 1;
+  saved := right(regexp_replace(coalesce(u.phone, ''), '\D', '', 'g'), 10);
+  if not found or coalesce(u.is_active, true) is false or saved = '' or saved <> given then
+    insert into public.password_reset_log (email, kind) values (em, 'reset_fail');
+    if found and saved = '' then
+      return jsonb_build_object('ok', false, 'error', 'No mobile number is saved on this account. Contact info@kdrtit.in to reset your password.');
+    end if;
+    return jsonb_build_object('ok', false, 'error', 'Email and mobile number do not match our records.');
+  end if;
+
+  h := crypt(p_password, gen_salt('bf', 10));
+  if exists (select 1 from auth.users where id = u.id) then
+    update auth.users set encrypted_password = h, email_confirmed_at = coalesce(email_confirmed_at, now()), updated_at = now()
+     where id = u.id;                                   -- trigger mirrors it into public.users
+  else
+    perform public._create_auth_user_hashed(u.id, em, h, u.full_name, u.phone);
+  end if;
+  update public.users set password_hash = h, updated_at = now() where id = u.id;
+  delete from auth.sessions where user_id = u.id;       -- sign out other devices
+  insert into public.password_reset_log (email, kind) values (em, 'reset_ok');
+  return jsonb_build_object('ok', true);
+end $$;
+
+-- Support / admin only (run in the SQL Editor; not callable from the app):
+--   select public.admin_set_password('user@example.com', 'NewPassword123');
+create or replace function public.admin_set_password(p_email text, p_password text)
+returns text
+language plpgsql security definer set search_path = public, extensions, auth as $$
+declare u public.users%rowtype; h text := crypt(p_password, gen_salt('bf', 10));
+begin
+  select * into u from public.users where lower(email) = lower(trim(p_email)) limit 1;
+  if not found then return 'No user with that email'; end if;
+  if exists (select 1 from auth.users where id = u.id) then
+    update auth.users set encrypted_password = h, email_confirmed_at = coalesce(email_confirmed_at, now()), updated_at = now() where id = u.id;
+  else
+    perform public._create_auth_user_hashed(u.id, lower(u.email), h, u.full_name, u.phone);
+  end if;
+  update public.users set password_hash = h, updated_at = now() where id = u.id;
+  return 'Password updated for ' || u.email;
+end $$;
+revoke all on function public.admin_set_password(text, text) from public, anon, authenticated;
+
 -- The old "email + new password, no proof" reset is a full account-takeover hole.
 -- It is kept only so old app builds get a clear message; it no longer changes anything.
 create or replace function public.reset_password_by_email(p_email text, p_password text)
 returns jsonb language sql security definer set search_path = public as $$
   select jsonb_build_object('ok', false, 'error',
-    'Please update the app: password reset now uses a code sent to your email.');
+    'Please update the app: reset now asks for your registered mobile number.');
 $$;
 
 drop function if exists public.migrate_legacy_login(text, text);
 
 revoke all on function public.mm_register(jsonb), public.mm_login(jsonb),
                        public.prepare_password_reset(text),
+                       public.reset_password_direct(text, text, text),
                        public.reset_password_by_email(text, text) from public;
 grant execute on function public.mm_register(jsonb), public.mm_login(jsonb),
                           public.prepare_password_reset(text),
+                          public.reset_password_direct(text, text, text),
                           public.reset_password_by_email(text, text) to anon, authenticated;
 
 -- ---------------------------------------------------------------------------

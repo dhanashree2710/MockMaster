@@ -497,6 +497,39 @@
     };
   }
 
+  /**
+   * ATS resume helper: rewrites summary + bullets so they are clear, action-led and
+   * aligned with the job — WITHOUT inventing employers, skills or numbers.
+   */
+  async function improveResume(ctx) {
+    var r = ctx.resume || {}, job = ctx.job || {};
+    var system = [
+      'You are an expert resume writer who optimises resumes for Applicant Tracking Systems (ATS).',
+      'Rewrite the SUMMARY and the BULLETS you are given. Rules:',
+      '1. Never invent employers, job titles, degrees, tools, certifications or numbers. Use only facts present in the input.',
+      '2. Where a measurable result would help but none is given, add a placeholder in square brackets, e.g. "[X%]" or "[number] patients".',
+      '3. Start every bullet with a strong past-tense action verb; 12–28 words; no first person; no ending full stop.',
+      '4. Use the job description\'s wording for skills the candidate ACTUALLY shows; list missing JD skills separately in "missingKeywords" — never add them to bullets.',
+      '5. Summary: 3 lines (40–70 words), the target role in the first sentence, top 4–6 real skills.',
+      '6. Plain text only (no markdown, no emojis), English.',
+      'Return strict JSON: { "summary": string, "experience": [ { "index": number, "bullets": [string] } ], "projects": [ { "index": number, "bullets": [string] } ], "missingKeywords": [string] }'
+    ].join('\n');
+    var payload = {
+      targetTitle: r.title || '', summary: r.summary || '', skills: r.skills || [],
+      experience: (r.experience || []).map(function (e, i) { return { index: i, role: e.role, company: e.company, bullets: e.bullets || [] }; }),
+      projects: (r.projects || []).map(function (p, i) { return { index: i, name: p.name, tech: p.tech, bullets: p.bullets || [] }; }),
+      education: r.education || []
+    };
+    var user = 'JOB DESCRIPTION:\n' + jobSummary(job).slice(0, 3000) + '\n\nRESUME (JSON):\n' + JSON.stringify(payload).slice(0, 9000);
+    var data = await chat([{ role: 'system', content: system }, { role: 'user', content: user }], 0.4);
+    return {
+      summary: String(data.summary || '').trim(),
+      experience: Array.isArray(data.experience) ? data.experience : [],
+      projects: Array.isArray(data.projects) ? data.projects : [],
+      missingKeywords: Array.isArray(data.missingKeywords) ? data.missingKeywords.map(String) : []
+    };
+  }
+
   /** Single-answer helper (kept for compatibility) */
   async function evaluateAnswer(ctx) {
     var res = await gradeAnswers({
@@ -527,6 +560,7 @@
     evaluateAnswer: evaluateAnswer,
     gradeAnswers: gradeAnswers,
     summarizeInterview: summarizeInterview,
+    improveResume: improveResume,
     buildQuestionsSmart: buildQuestionsSmart,
     _resumeSummary: resumeSummary
   };

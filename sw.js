@@ -3,7 +3,7 @@
  * - Static assets + approved CDN libraries/fonts: stale-while-revalidate
  * - Supabase / AI / any other origin: never cached (always network)
  */
-const CACHE = 'mockmaster-v4.0';
+const CACHE = 'mockmaster-v4.2';
 const PRECACHE = [
   './',
   './index.html',
@@ -26,6 +26,10 @@ const PRECACHE = [
   './assets/js/openai-interview.js',
   './assets/js/permissions.js',
   './assets/js/report-pdf.js',
+  './assets/js/ats-resume.js',
+  './assets/js/ats-builder-page.js',
+  './assets/css/ats-resume.css',
+  './pages/resume/generate-from-jd.html',
   './vendor/jspdf/jspdf.umd.min.js',
   './pages/interview/interview-setup.html',
   './pages/interview/ai-interview.html',

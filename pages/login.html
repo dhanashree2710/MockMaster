@@ -1280,10 +1280,10 @@
             </div>
 
             <div class="field">
-              <label for="signupPhone">Phone Number <span class="text-muted" style="font-weight:500;font-size:0.75rem;">(optional)</span></label>
+              <label for="signupPhone">Mobile Number <span aria-hidden="true" style="color:#c0392b">*</span> <span class="text-muted" style="font-weight:500;font-size:0.72rem;">(used to reset your password)</span></label>
               <div class="input-wrap">
                 <i class="bi bi-telephone input-icon"></i>
-                <input type="tel" id="signupPhone" name="phone" placeholder="9876543210" autocomplete="tel" maxlength="15" pattern="[0-9+\s-]*" inputmode="tel" aria-describedby="signupPhoneError">
+                <input type="tel" id="signupPhone" name="phone" placeholder="9876543210" autocomplete="tel" maxlength="15" pattern="[0-9+\s-]*" inputmode="tel" required aria-required="true" aria-describedby="signupPhoneError">
               </div>
               <span class="error-msg" id="signupPhoneError" role="alert"></span>
             </div>
@@ -1613,7 +1613,7 @@
         return digits;
       }
       function isValidPhone(phone) {
-        if (!phone || !String(phone).trim()) return true; // optional
+        if (!phone || !String(phone).trim()) return false; // required: used for password reset
         const digits = normalizePhoneDigits(phone);
         return digits.length === 10;
       }
@@ -1686,7 +1686,7 @@
         }
         if (!which || which === 'phone') {
           clearError('signupPhoneError');
-          if (phone && !isValidPhone(phone)) { showError('signupPhoneError', 'Enter a valid 10-digit phone number'); ok = false; }
+          if (!isValidPhone(phone)) { showError('signupPhoneError', phone ? 'Enter a valid 10-digit mobile number' : 'Mobile number is required (you will need it to reset your password)'); ok = false; }
           else if (phone) markValid('signupPhone');
           else {
             const ph = document.getElementById('signupPhone');

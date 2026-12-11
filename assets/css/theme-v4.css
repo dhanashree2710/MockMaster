@@ -231,5 +231,13 @@ a.card-app:hover, .card-app.hoverable:hover, .stat-card:hover, .card-app.clickab
 }
 
 /* Footer credit link */
-a.designer-name { color: var(--accent); font-weight: 700; text-decoration: none; transition: color var(--transition); }
+
 a.designer-name:hover, a.designer-name:focus-visible { color: var(--secondary); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Footer credit link — one solid, easy-to-tap target */
+.site-footer a.designer-name, a.designer-name {
+  display: inline-block; white-space: nowrap; position: relative; z-index: 2; cursor: pointer;
+  padding: .35rem .15rem; margin: -.35rem 0; pointer-events: auto;
+  color: var(--accent); font-weight: 700; text-decoration: none; transition: color var(--transition);
+}
+.site-footer a.designer-name:hover, a.designer-name:focus-visible { color: var(--secondary); text-decoration: underline; text-underline-offset: 3px; }

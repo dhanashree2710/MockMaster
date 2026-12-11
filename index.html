@@ -288,10 +288,12 @@
       background-clip: text;
       color: transparent;
     }
-    .footer .designer-name { text-decoration: none;
-      font-weight: 600;
-      color: #2DD4BF;
+    .footer a.designer-name {
+      display: inline-block; white-space: nowrap; position: relative; z-index: 2;
+      padding: .35rem .15rem; margin: -.35rem 0; cursor: pointer;
+      font-weight: 600; color: #2DD4BF; text-decoration: none;
     }
+    .footer a.designer-name:hover, .footer a.designer-name:focus-visible { color: #FF8A6B; text-decoration: underline; text-underline-offset: 3px; }
     .footer .footer-sep { opacity: 0.5; }
     @media (max-width: 560px) {
       .footer .footer-sep { display: none; }

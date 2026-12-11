@@ -59,3 +59,7 @@ body.auth-page::before { content: ''; position: fixed; inset: -25%; z-index: -1;
 .auth-btn { background: var(--gradient-primary); background-size: 160% 160%; box-shadow: var(--shadow-glow); transition: transform var(--transition), box-shadow var(--transition), background-position .6s; }
 .auth-btn:hover { background: var(--gradient-primary); background-size: 160% 160%; background-position: 100% 50%; transform: translateY(-2px); box-shadow: var(--shadow-glow-violet); }
 .auth-card section:not(.hidden) { animation: auIn .45s var(--ease-out) both; }
+.pw-wrap { position: relative; }
+.pw-wrap input { padding-right: 4.2rem; }
+.pw-eye { position: absolute; right: .4rem; top: 50%; transform: translateY(-50%); border: 0; background: var(--primary-tint); color: var(--primary); font: inherit; font-size: .78rem; font-weight: 700; padding: .35rem .6rem; border-radius: 8px; cursor: pointer; }
+.auth-note a { color: var(--primary); font-weight: 600; }

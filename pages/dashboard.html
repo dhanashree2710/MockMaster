@@ -165,7 +165,7 @@
               <div class="d-flex flex-wrap gap-2">
                 <a href="resume/upload-resume.html" class="btn-outline-app btn-sm"><i class="bi bi-upload me-1"></i>Upload resume</a>
                 <a href="job/job-description.html" class="btn-outline-app btn-sm"><i class="bi bi-briefcase me-1"></i>Add job</a>
-                <a href="resume/generate-from-jd.html" class="btn-primary-app btn-sm"><i class="bi bi-magic me-1"></i>Generate resume from JD</a>
+                <a href="resume/generate-from-jd.html" class="btn-primary-app btn-sm"><i class="bi bi-file-earmark-text me-1"></i>ATS resume builder</a>
                 <a href="rewards.html" class="btn-outline-app btn-sm"><i class="bi bi-gift me-1"></i>Rewards</a>
               </div>
             </div>
@@ -185,32 +185,9 @@
           <!-- Skill progress -->
           <div class="card-app">
             <div class="card-body">
-              <h6 class="fw-bold mb-3">Skill Readiness</h6>
-              <div class="skill-row">
-                <span class="skill-name">JavaScript</span>
-                <div class="skill-bar-wrap"><div class="progress-app success"><div class="bar" style="width:90%"></div></div></div>
-                <span class="skill-pct">90%</span>
-              </div>
-              <div class="skill-row">
-                <span class="skill-name">React</span>
-                <div class="skill-bar-wrap"><div class="progress-app success"><div class="bar" style="width:80%"></div></div></div>
-                <span class="skill-pct">80%</span>
-              </div>
-              <div class="skill-row">
-                <span class="skill-name">SQL</span>
-                <div class="skill-bar-wrap"><div class="progress-app"><div class="bar" style="width:70%"></div></div></div>
-                <span class="skill-pct">70%</span>
-              </div>
-              <div class="skill-row">
-                <span class="skill-name">TypeScript</span>
-                <div class="skill-bar-wrap"><div class="progress-app warning"><div class="bar" style="width:35%"></div></div></div>
-                <span class="skill-pct">35%</span>
-              </div>
-              <div class="skill-row">
-                <span class="skill-name">Behavioral</span>
-                <div class="skill-bar-wrap"><div class="progress-app success"><div class="bar" style="width:75%"></div></div></div>
-                <span class="skill-pct">75%</span>
-              </div>
+              <h6 class="fw-bold mb-1">Skill Readiness</h6>
+              <p class="text-muted small mb-3" id="skillNote">From your resume and your interview answers.</p>
+              <div id="skillReadiness"></div>
             </div>
           </div>
         </div>
@@ -355,7 +332,7 @@
           <div class="feature-icon mb-0"><i class="bi bi-lightning"></i></div>
           <div class="flex-grow-1">
             <strong>Practice weak areas</strong>
-            <p class="text-muted small mb-0">Focus on TypeScript and behavioral structure based on your last report.</p>
+            <p class="text-muted small mb-0" id="weakTip">Focus on your weakest areas from your last report.</p>
           </div>
           <a href="preparation/preparation-plan.html" class="btn-primary-app">Practice <i class="bi bi-arrow-right ms-1"></i></a>
         </div>`;
@@ -446,6 +423,44 @@
     } // end renderDashboard
   </script>
   <script>try{document.getElementById("navCredits").textContent=Utils.getCredits()}catch(e){}</script>
+  <script src="../assets/js/streams.js"></script>
+  <script>
+  /* Skill readiness — real data: resume skills scored by the answers that targeted them */
+  (function () {
+    var box = document.getElementById('skillReadiness'); if (!box) return;
+    function esc(t) { return String(t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    var resume = Utils.getStored(STORAGE_KEYS.resume, null) || {};
+    var sk = resume.skills || {};
+    var skills = Array.isArray(sk) ? sk : [].concat(sk.technical || [], sk.tools || []);
+    var stream = resume.stream && window.Streams ? Streams.get(resume.stream) : null;
+    if (stream) { var fs = {}; stream.skills.forEach(function (x) { fs[x.toLowerCase()] = 1; }); skills.sort(function (a, b) { return (fs[String(b).toLowerCase()] ? 1 : 0) - (fs[String(a).toLowerCase()] ? 1 : 0); }); }
+    var answers = [];
+    (Utils.getStored(STORAGE_KEYS.sessions, []) || []).forEach(function (s) { (s.answers || []).forEach(function (a) { answers.push(a); }); });
+    var rows = [];
+    skills.slice(0, 12).forEach(function (k) {
+      var kl = String(k).toLowerCase();
+      var hits = answers.filter(function (a) { return a.score != null && (String(a.basedOn || '').toLowerCase().indexOf(kl) >= 0 || String(a.question || '').toLowerCase().indexOf(kl) >= 0); });
+      rows.push({ name: k, pct: hits.length ? Math.round(hits.reduce(function (s, a) { return s + Number(a.score || 0); }, 0) / hits.length) : null });
+    });
+    rows.sort(function (a, b) { return (b.pct != null) - (a.pct != null); });
+    rows = rows.slice(0, 5);
+    var beh = answers.filter(function (a) { return /behav|hr|scenario/i.test(a.type || ''); });
+    if (beh.length) rows.push({ name: 'Behavioural / HR', pct: Math.round(beh.reduce(function (s, a) { return s + Number(a.score || 0); }, 0) / beh.length) });
+    if (!rows.length) {
+      box.innerHTML = '<p class="small text-muted mb-0"><a href="resume/upload-resume.html">Upload your resume</a> and take an interview to see your skill readiness.</p>';
+      return;
+    }
+    box.innerHTML = rows.map(function (r) {
+      var cls = r.pct == null ? '' : r.pct >= 75 ? 'success' : r.pct >= 50 ? '' : 'warning';
+      return '<div class="skill-row"><span class="skill-name">' + esc(r.name) + '</span><div class="skill-bar-wrap"><div class="progress-app ' + cls + '"><div class="bar" style="width:' + (r.pct || 0) + '%"></div></div></div>' +
+        '<span class="skill-pct">' + (r.pct == null ? '—' : r.pct + '%') + '</span></div>';
+    }).join('');
+    if (!answers.length) document.getElementById('skillNote').textContent = 'Take an interview to score these skills.';
+    var weak = rows.filter(function (r) { return r.pct != null; }).sort(function (a, b) { return a.pct - b.pct; }).slice(0, 2).map(function (r) { return r.name; });
+    var tip = document.getElementById('weakTip');
+    if (tip && weak.length) tip.textContent = 'Focus on ' + weak.join(' and ') + ' — your lowest scores so far.';
+  })();
+  </script>
   <script src="../assets/js/auth-guard.js"></script>
   <script>
     (function () {

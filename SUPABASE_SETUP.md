@@ -14,22 +14,14 @@ The anon key is public by design; security comes from RLS.
 * **Brand-new project:** run `supabase/schema.sql`, then `supabase/MIGRATION_2026_12_launch.sql`.
 * Safe to run again.
 
-## 2b. Password reset e-mail (required)
-Password reset now proves the user owns the e-mail (the old "email + new password"
-reset let anyone take over any account and is switched off).
-1. **Authentication → Emails → SMTP Settings:** add a real SMTP sender (Resend, Brevo,
-   Amazon SES, Zoho…). Supabase's built-in sender only mails your own team, so real users
-   would never get the code.
-2. **Authentication → Email Templates → Reset Password:** make the body include the code:
-   ```html
-   <h2>Reset your MockMaster password</h2>
-   <p>Your code is: <strong style="font-size:22px;letter-spacing:4px">{{ .Token }}</strong></p>
-   <p>Or tap: <a href="{{ .ConfirmationURL }}">reset my password</a></p>
-   <p>If you did not ask for this, ignore this e-mail.</p>
-   ```
-3. **Authentication → URL Configuration:** Site URL = `https://YOUR-HOST`, and add
-   `https://YOUR-HOST/pages/reset-password.html` to Redirect URLs.
-4. Test: Forgot password → code arrives → set new password → sign in with it ✔, old one ✘.
+## 2b. Forgot password (no e-mail needed)
+Users reset their password on **Forgot password** with their **email + the mobile
+number saved on their account + a new password**. The password changes at once.
+* Sign-up now requires a mobile number; existing users can add theirs in **Profile**.
+* 5 wrong attempts per email in 24 h locks resets for that email.
+* A user with no mobile number saved: reset it for them in SQL Editor:
+  `select public.admin_set_password('user@example.com', 'TheirNewPassword1');`
+* Nothing to configure in Supabase e-mail settings.
 
 ## 3. Deploy the edge functions (AI + payments)
 

@@ -141,6 +141,7 @@ const DB = {
       email: user.email,
       fullName: user.full_name,
       role: user.role || 'candidate',
+      legacy: !!user.legacy,
       loggedInAt: Date.now()
     };
     localStorage.setItem(SESSION_KEY, JSON.stringify(payload));
@@ -167,8 +168,11 @@ const DB = {
     if (!sb) { const l = this.getSession(); return !!(l && l.userId); } // offline: trust local until online
     try {
       const { data } = await sb.auth.getSession();
-      return !!(data && data.session);
-    } catch (_) { return false; }
+      if (data && data.session) return true;
+    } catch (_) {}
+    // Signed in through the database login (DB update not run yet): keep the user in
+    const l = this.getSession();
+    return !!(l && l.userId && l.legacy);
   },
   async getAccessToken() {
     const sb = getSupabase();
@@ -275,8 +279,13 @@ const DB = {
     }
     if (!data || data.ok === false) throw new Error((data && data.error) || 'Sign up failed');
     const res = await sb.auth.signInWithPassword({ email: cleanEmail, password });
-    if (res.error) throw this._authError(res.error);
-    const user = await this._profileFor(res.data.user);
+    let user;
+    if (!res.error && res.data && res.data.user) {
+      user = await this._profileFor(res.data.user);
+    } else {
+      // Database update not run yet: the account exists in public.users only
+      user = { id: data.id, email: data.email || cleanEmail, full_name: data.full_name || fullName, role: data.role || 'candidate', legacy: true };
+    }
     this.setSession(user);
     try {
       if (window.Utils && Utils.setCredits) {
@@ -293,27 +302,69 @@ const DB = {
 
   async login({ email, password }) {
     const sb = await this.ready(10000);
-    if (!sb) throw new Error('Service unavailable. Please try again later.');
-    const em = email.trim().toLowerCase();
+    if (!sb) throw new Error('Service unavailable. Please check your internet and try again.');
+    const em = String(email || '').trim().toLowerCase();
+    password = String(password || '');
 
+    // 1) Normal Supabase sign-in
     let { data, error } = await sb.auth.signInWithPassword({ email: em, password });
-    if (error && /invalid login credentials/i.test(String(error.message || ''))) {
-      // Repair path for accounts made by older app versions (password only in public.users)
-      try {
-        const rep = await this._rpc('mm_login', { payload: { email: em, password } });
-        if (rep && rep.data && rep.data.ok) {
-          ({ data, error } = await sb.auth.signInWithPassword({ email: em, password }));
-        } else if (rep && rep.data && rep.data.error && /too many|disabled/i.test(rep.data.error)) {
-          throw new Error(rep.data.error);
-        }
-      } catch (e) { if (e && /too many|disabled/i.test(e.message || '')) throw e; }
+    if (!error && data && data.user) return this._finishLogin(data.user);
+
+    // 2) Account from an older app version: check the password in the database,
+    //    which also repairs the Supabase account (after the DB update), then sign in again
+    let rep = null;
+    try {
+      const r = await this._rpc('mm_login', { payload: { email: em, password } });
+      rep = r && r.data;
+      if (r && r.error && !/does not exist|schema cache/i.test(r.error.message || '')) console.warn('mm_login', r.error);
+    } catch (e) { console.warn('mm_login', e); }
+
+    if (rep && rep.ok) {
+      ({ data, error } = await sb.auth.signInWithPassword({ email: em, password }));
+      if (!error && data && data.user) return this._finishLogin(data.user);
+      // 3) Password is correct but the Supabase account is not ready yet
+      //    (database update not run): let the user in with a database session.
+      const user = { id: rep.id, email: rep.email || em, full_name: rep.full_name || em.split('@')[0], role: rep.role || 'candidate', legacy: true };
+      this.setSession(user);
+      console.warn('[MockMaster] Signed in without a Supabase Auth session — run supabase/MIGRATION_2026_12_launch.sql so AI and cloud saving work.');
+      return user;
     }
-    if (error) throw this._authError(error);
-    const user = await this._profileFor(data.user);
+    if (rep && rep.error && /too many|disabled/i.test(rep.error)) throw new Error(rep.error);
+    throw this._authError(error || { message: 'Invalid login credentials' });
+  },
+
+  async _finishLogin(authUser) {
+    const sb = getSupabase();
+    const user = await this._profileFor(authUser);
     this.setSession(user);
     try { await sb.from('users').update({ last_login_at: new Date().toISOString() }).eq('id', user.id); } catch (_) {}
     try { await this.hydrateLocalFromCloud(); } catch (e) { console.warn('hydrate', e); }
     return user;
+  },
+
+  /**
+   * Forgot password (no e-mail): e-mail + the mobile number saved on the account
+   * + new password. The password is changed immediately.
+   */
+  async resetPasswordDirect({ email, phone, password }) {
+    const sb = await this.ready(10000);
+    if (!sb) throw new Error('Service unavailable. Please check your internet and try again.');
+    const em = String(email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(em)) throw new Error('Enter a valid email address.');
+    const digits = String(phone || '').replace(/\D/g, '').slice(-10);
+    if (digits.length !== 10) throw new Error('Enter the 10-digit mobile number saved on your account.');
+    if (String(password || '').length < 8) throw new Error('New password must be at least 8 characters.');
+    const { data, error } = await this._rpc('reset_password_direct', { p_email: em, p_phone: digits, p_password: String(password) });
+    if (error) {
+      if (/does not exist|schema cache|could not find/i.test(error.message || '')) {
+        throw new Error('Password reset is not set up on the server yet. The app owner must run supabase/MIGRATION_2026_12_launch.sql in Supabase.');
+      }
+      throw new Error(error.message || 'Could not reset the password.');
+    }
+    if (!data || !data.ok) throw new Error((data && data.error) || 'Could not reset the password.');
+    try { await sb.auth.signOut(); } catch (_) {}
+    this.clearSession();
+    return true;
   },
 
   /**
@@ -426,7 +477,7 @@ const DB = {
     const { data, error } = await sb.from('users')
       .update(patch)
       .eq('id', userId)
-      .select()
+      .select('id, full_name, email, avatar_url, phone, preferred_lang, role')
       .single();
     if (error) throw error;
     return data;
