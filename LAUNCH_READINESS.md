@@ -40,3 +40,12 @@
 * Dashboard skill readiness, preparation plan and job page now use the user's own field and scores (no more sample IT data).
 * Profile page saves name and mobile number to the account (it used to sign the user out).
 * Responsive check: no page scrolls sideways at 360 px, 768 px or 1280 px.
+
+## Update — 13 Dec 2026 (feedback: Marathi interview, Tahsildar, report language, resume, plan)
+* **Interview language is enforced end-to-end.** Any question, explanation, follow-up, feedback, suggested answer, summary or plan text that the AI returns in English (or mixed) is translated in one extra AI call; anything still wrong is replaced by the built-in text in that language. Prompts now forbid English words like "first"/"role" inside Marathi/Hindi sentences.
+* **Voice:** English words inside a Marathi/Tamil sentence are read by an English voice and the rest by the language's voice (Marathi falls back to the Hindi voice — same script), so "first" is no longer read as "firsht". If a phone has no voice for the language, a tip tells the user how to install it. Optional natural cloud voice for all Indian languages: deploy `supabase/functions/tts` + set `ttsCloudUrl` in `config.js` (see SUPABASE_SETUP.md).
+* **Role-focused questions:** new field *Government & Public Administration* (Tahsildar, Talathi, Collector, BDO, MPSC/UPSC posts…). The field follows the job title typed on the setup page. At least half the AI questions are about the post itself; offline interviews include duties / rules / challenges / ethics / public-dealing questions in all 10 languages, with common job titles translated (Tahsildar → तहसीलदार / வட்டாட்சியர் / తహసీల్దార్ …).
+* **Real interview flow:** start screen → interviewer greets you by name in your language → asks each question aloud with a short acknowledgement ("धन्यवाद. पुढचा प्रश्न.") → hands-free voice answering with a "Done answering" button → up to 1–3 AI follow-up questions on your own answers → closing line → report.
+* **Resume:** 6 professional templates (Classic, Modern, Professional, Executive, Compact, Fresher) with gallery; PDF and Word match the template; achievements and an optional declaration (for government jobs).
+* **7-day plan:** each day has a goal, time, 3–5 concrete tasks with checkboxes and progress, 3 practice questions in the chosen language, and an activity; "Personalise with AI" writes the plan in any language.
+* `ai-chat` limits raised to 60/hour, 200/day (translation + follow-ups use a few more calls). **Redeploy:** `supabase functions deploy ai-chat`.

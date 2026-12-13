@@ -212,8 +212,20 @@
         $('typeGrid').appendChild(lab);
       });
     }
-    $('stream').addEventListener('change', renderTypes);
+    var streamTouched = false;
+    $('stream').addEventListener('change', function () { streamTouched = true; renderTypes(); });
+    // The job title decides the field when it clearly names one (e.g. "Tahsildar" → Government)
+    function fieldFromTitle() {
+      if (streamTouched) return;
+      var d = Streams.detect({ title: $('position').value });
+      if (d.id !== 'general' && d.id !== $('stream').value) {
+        $('stream').value = d.id; renderTypes();
+        $('streamHint').textContent = 'Field set from the job title: ' + d.name + '. Change it if this is wrong.';
+      }
+    }
+    $('position').addEventListener('input', function () { clearTimeout(window.__ft); window.__ft = setTimeout(fieldFromTitle, 400); });
     renderTypes();
+    fieldFromTitle();
 
     // Languages
     InterviewI18n.LANGS.forEach(function (l) {

@@ -41,10 +41,18 @@
     </aside>
 
     <main class="iv-main">
+      <section class="iv-stage" id="stage" aria-live="polite">
+        <div class="iv-face" id="face"><div class="orb"><i class="bi bi-person-fill"></i></div></div>
+        <div class="iv-stage-text">
+          <div class="iv-who"><strong>Ananya</strong> · <span data-ui="interviewer"></span> <span class="iv-state" id="stageStatus"></span></div>
+          <p class="iv-caption" id="caption"></p>
+        </div>
+      </section>
       <div class="iv-qbar">
         <strong id="qCounter"></strong>
         <span class="iv-chip" id="qType"></span>
       </div>
+      <div class="iv-voice-tip hidden" id="voiceTip" role="note"></div>
       <div class="iv-msgs" id="messages" aria-live="polite"></div>
 
       <div class="iv-compose">
@@ -52,6 +60,11 @@
           <button class="iv-help explain" id="explainBtn" type="button"><i class="bi bi-lightbulb"></i><span data-ui="explain"></span></button>
           <button class="iv-help" id="repeatBtn" type="button"><i class="bi bi-arrow-repeat"></i><span data-ui="repeat"></span></button>
           <button class="iv-help" id="skipBtn" type="button"><i class="bi bi-skip-forward"></i><span data-ui="skip"></span></button>
+        </div>
+        <div class="iv-listen hidden" id="listenBar">
+          <span class="iv-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <span class="iv-listen-text" data-ui="listening_now"></span>
+          <button class="iv-done" id="doneBtn" type="button"><i class="bi bi-check2-circle"></i> <span data-ui="done_answering"></span></button>
         </div>
         <div class="iv-row">
           <button class="iv-mic" id="micBtn" type="button" aria-label="Speak your answer"><i class="bi bi-mic"></i></button>
@@ -62,6 +75,15 @@
     </main>
   </div>
 
+  <div class="iv-gate hidden" id="gate">
+    <div class="iv-gate-card">
+      <div class="iv-face big"><div class="orb"><i class="bi bi-person-fill"></i></div></div>
+      <h1 id="gateTitle"></h1>
+      <p id="gateMeta"></p>
+      <label class="iv-switch"><input type="checkbox" id="voiceModeChk" checked> <span data-ui="voice_mode"></span></label>
+      <button class="iv-start" id="startBtn" type="button"><i class="bi bi-play-fill"></i> <span data-ui="tap_to_start"></span></button>
+    </div>
+  </div>
   <div class="iv-overlay hidden" id="overlay"><div class="box"><div class="spin"></div><p id="overlayText"></p><small id="overlaySub"></small></div></div>
 
   <script src="../../vendor/supabase/supabase.js"></script>
@@ -76,6 +98,7 @@
   <script src="../../assets/js/interview-engine.js"></script>
   <script src="../../assets/js/openai-interview.js"></script>
   <script src="../../assets/js/interview-scoring.js"></script>
+  <script src="../../assets/js/voice.js"></script>
   <script>
   (function () {
     'use strict';
@@ -119,6 +142,8 @@
       $('typeLabel').textContent = state.setup.typeLabel || '—';
     }
     function status(kind) {
+      var st = $('stageStatus'); if (st) { st.textContent = t(kind); st.dataset.kind = kind; }
+      document.body.dataset.ivState = kind;
       var b = $('statusBadge');
       b.classList.toggle('speaking', kind === 'speaking');
       document.body.classList.toggle('is-speaking', kind === 'speaking' || kind === 'thinking');
@@ -172,38 +197,51 @@
 
     // ------------------------------------------------------------ speech out
     var voiceWarned = false;
+    var voiceTipShown = false;
+    /** Interviewer speaks (and shows the caption). Resolves when finished speaking. */
     function speak(text) {
-      if (!('speechSynthesis' in window) || state.setup.mute) return;
-      try {
-        speechSynthesis.cancel();
-        var l = I.lang(L());
-        var voice = I.pickVoice(l.code);
-        if (!voice && l.code !== 'en') {          // never read Hindi/Tamil with an English voice
-          if (!voiceWarned) { voiceWarned = true; console.info('No ' + l.name + ' voice on this device; questions are shown as text.'); }
-          return;
-        }
-        var u = new SpeechSynthesisUtterance(text);
-        u.lang = l.bcp47; if (voice) u.voice = voice;
-        var cfg = (window.APP_CONFIG && APP_CONFIG.tts) || {};
-        u.rate = cfg.defaultRate || 0.95; u.pitch = cfg.defaultPitch || 1;
-        u.onstart = function () { status('speaking'); };
-        u.onend = u.onerror = function () { status('listening'); };
-        speechSynthesis.speak(u);
-      } catch (_) {}
+      $('caption').textContent = text;
+      return new Promise(function (resolve) {
+        if (state.setup.mute || !window.MMVoice) { status('listening'); return resolve(); }
+        var done = false, finish = function () { if (done) return; done = true; status('listening'); resolve(); };
+        MMVoice.speak(text, L(), { onstart: function () { status('speaking'); }, onend: finish }).then(function (r) {
+          if (!r.spoken) {
+            if (r.reason === 'no_voice' && !voiceTipShown) {
+              voiceTipShown = true;
+              $('voiceTip').textContent = t('no_voice', { lang: I.lang(L()).native });
+              $('voiceTip').classList.remove('hidden');
+            }
+            finish();
+          }
+        }).catch(finish);
+        setTimeout(finish, Math.min(45000, 2500 + String(text).length * 110));   // safety net
+      });
     }
-    if ('speechSynthesis' in window) { try { speechSynthesis.getVoices(); speechSynthesis.onvoiceschanged = function () { speechSynthesis.getVoices(); }; } catch (_) {} }
 
     // ------------------------------------------------------------ flow
-    function askCurrent(isRepeat) {
+    var lastAck = -1;
+    function ack() {
+      var list = I.uiRaw(L(), 'ack') || [];
+      if (!list.length) return '';
+      var i; do { i = Math.floor(Math.random() * list.length); } while (list.length > 1 && i === lastAck);
+      lastAck = i; return list[i];
+    }
+
+    /** Ask the current question like a real interviewer. prefix = spoken lead-in (ack etc.) */
+    async function askCurrent(isRepeat, prefix) {
       var q = state.questions[state.current];
       if (!q) return finish();
       updateHeader();
-      if (!isRepeat) questionShownAt = Date.now();
+      setControls(false);
+      if (prefix) addMessage({ who: 'ai', kind: 'sys', text: prefix });
+      if (q.isFollowUp) addMessage({ who: 'ai', kind: 'sys', text: t('followup_intro') });
       addMessage({ who: 'ai', kind: 'q', text: q.question, qi: state.current });
-      speak(q.question);
-      status('listening');
+      var lead = [prefix, q.isFollowUp ? t('followup_intro') : ''].filter(Boolean).join(' ');
+      await speak((lead ? lead + ' ' : '') + q.question);
+      $('caption').textContent = q.question;
+      if (!isRepeat) questionShownAt = Date.now();
       setControls(true);
-      $('answerInput').focus({ preventScroll: true });
+      if (state.voiceMode && SR && !finishing) startMic(); else $('answerInput').focus({ preventScroll: true });
     }
 
     function repeatQuestion() {
@@ -241,8 +279,11 @@
       addMessage({ who: 'ai', kind: 'note', tag: t('explaining'), text: text + '\n\n' + t('explain_then') });
       // The SAME question stays active — nothing advances
       addMessage({ who: 'ai', kind: 'q', text: q.question, qi: state.current });
-      status('listening'); setControls(true);
-      $('answerInput').focus({ preventScroll: true });
+      setControls(false);
+      await speak(t('explaining') + ' ' + text);
+      $('caption').textContent = q.question;
+      setControls(true);
+      if (state.voiceMode && SR && !finishing) startMic(); else $('answerInput').focus({ preventScroll: true });
     }
 
     function recordAnswer(text, skipped) {
@@ -252,7 +293,7 @@
         idealAnswer: q.idealAnswer || '', explain: q.explain || '', lang: q.lang || L(),
         answer: skipped ? '' : text, skipped: !!skipped,
         durationSec: Math.max(1, Math.round((Date.now() - questionShownAt) / 1000)),
-        explainCount: q.explainCount || 0
+        explainCount: q.explainCount || 0, isFollowUp: !!q.isFollowUp
       };
       var quick = InterviewScoring.quickScore(a);
       a.score = quick.score; a.relevance = quick.relevance; a.depth = quick.depth; a.clarity = quick.clarity;
@@ -262,11 +303,13 @@
       return a;
     }
 
-    function submit(text) {
+    function maxFollowUps() { var n = (state.setup.numQuestions || 10); return n >= 12 ? 3 : n >= 8 ? 2 : 1; }
+    async function submit(text) {
       text = String(text || '').trim();
       if (!text || busy || finishing) return;
       var intent = I.detectIntent(text);
       if (intent) {
+        stopMic();
         $('answerInput').value = ''; autosize(); setControls(true);
         addMessage({ who: 'user', text: text });
         return intent === 'explain' ? explainQuestion() : repeatQuestion();
@@ -275,6 +318,31 @@
       addMessage({ who: 'user', text: text });
       var a = recordAnswer(text, false);
       if (state.setup.instantFeedback) addMessage({ who: 'ai', kind: 'sys', text: t('score') + ': ' + a.score + '/100' });
+      $('answerInput').value = ''; autosize();
+
+      // A real interviewer sometimes digs deeper into what you just said
+      var q = state.questions[state.current];
+      var canFollow = !q.isFollowUp && (state.followUps || 0) < maxFollowUps() && !/intro|closing/.test(q.type || '') &&
+        window.OpenAIInterview && OpenAIInterview.isConfigured() && OpenAIInterview.followUp &&
+        state.current < state.questions.length - 1;
+      if (canFollow) {
+        busy = true; setControls(false); typing(true); status('thinking');
+        var fq = '';
+        try {
+          fq = await Promise.race([
+            OpenAIInterview.followUp({ question: q.question, answer: text, setup: state.setup, resume: ctx.resume, job: ctx.job }),
+            new Promise(function (r) { setTimeout(function () { r(''); }, 9000); })
+          ]);
+        } catch (_) {}
+        typing(false); busy = false;
+        if (fq) {
+          state.followUps = (state.followUps || 0) + 1;
+          state.questions.splice(state.current + 1, 0, {
+            question: fq, type: 'followup', level: q.level, basedOn: q.basedOn || '', isFollowUp: true, lang: L(),
+            explain: '', idealAnswer: ''
+          });
+        }
+      }
       next();
     }
 
@@ -292,7 +360,9 @@
       save();
       if (state.current >= state.questions.length) return finish();
       setControls(false);
-      setTimeout(function () { askCurrent(false); }, 450);
+      var nq = state.questions[state.current];
+      var lead = nq.isFollowUp ? ack() : [ack(), state.current === state.questions.length - 1 ? t('last_q') : t('next_q')].join(' ');
+      setTimeout(function () { askCurrent(false, lead); }, 350);
     }
 
     // ------------------------------------------------------------ finish
@@ -301,7 +371,6 @@
       finishing = true;
       clearInterval(timerHandle);
       stopMic();
-      try { speechSynthesis.cancel(); } catch (_) {}
       setControls(false);
       var answered = state.answers.filter(function (a) { return !a.skipped; });
       if (!answered.length) {
@@ -310,6 +379,8 @@
         setTimeout(function () { location.href = '../dashboard.html'; }, 1200);
         return;
       }
+      setControls(false);
+      try { await Promise.race([speak(t('closing', { name: firstName() })), new Promise(function (r) { setTimeout(r, 9000); })]); } catch (_) {}
       var answers = state.answers.slice().sort(function (x, y) { return x.qi - y.qi; });
       var duration = Math.max(5, elapsed());
       var setup = state.setup;
@@ -403,6 +474,7 @@
     var rec = null, recording = false, baseText = '';
     function setMic(on) {
       recording = on;
+      $('listenBar').classList.toggle('hidden', !on);
       $('micBtn').classList.toggle('rec', on);
       $('micBtn').querySelector('i').className = on ? 'bi bi-stop-fill' : 'bi bi-mic';
     }
@@ -417,7 +489,7 @@
           }
         } catch (_) {}
       }
-      try { speechSynthesis.cancel(); } catch (_) {}
+      try { if (window.MMVoice) MMVoice.cancel(); } catch (_) {}
       baseText = $('answerInput').value.trim();
       rec = new SR();
       rec.lang = I.lang(L()).bcp47;
@@ -477,6 +549,11 @@
     $('repeatBtn').addEventListener('click', repeatQuestion);
     $('skipBtn').addEventListener('click', skip);
     $('micBtn').addEventListener('click', function () { if (recording) stopMic(); else startMic(); });
+    $('doneBtn').addEventListener('click', function () {
+      var v = $('answerInput').value.trim();
+      stopMic();
+      if (v) submit(v); else $('answerInput').focus();
+    });
     $('endBtn').addEventListener('click', function () { if (confirm(t('end_confirm'))) finish(); });
     window.addEventListener('pagehide', save);
     document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') save(); });
@@ -486,6 +563,33 @@
       resume: (window.Utils && Utils.getStored(STORAGE_KEYS.resume)) || {},
       job: (window.Utils && Utils.getStored(STORAGE_KEYS.job)) || {}
     };
+
+    function firstName() {
+      var n = '';
+      try { var ss = DB.getSession && DB.getSession(); n = (ss && (ss.fullName || ss.name)) || ''; } catch (_) {}
+      if (!n) n = (ctx.resume && ctx.resume.name && ctx.resume.name !== 'Candidate') ? ctx.resume.name : '';
+      return String(n).trim().split(/\s+/)[0] || '';
+    }
+    function displayRole() { return I.localizeRole ? I.localizeRole(state.setup.position || '', L()) : state.setup.position; }
+    function gate() {
+      return new Promise(function (resolve) {
+        $('gateTitle').textContent = displayRole() || state.setup.position || '';
+        $('gateMeta').textContent = [state.streamName, I.lang(L()).native, t('question_of', { n: Math.min(state.current + 1, state.questions.length), total: state.questions.length })].filter(Boolean).join(' · ');
+        $('voiceModeChk').checked = state.voiceMode !== false && !!SR;
+        $('voiceModeChk').disabled = !SR;
+        $('gate').classList.remove('hidden');
+        $('startBtn').onclick = async function () {
+          state.voiceMode = $('voiceModeChk').checked && !!SR;
+          if (state.voiceMode && window.AppPermissions) {
+            try { var r = await AppPermissions.ensureMicrophonePermission({ force: false }); if (!r.granted) state.voiceMode = false; } catch (_) {}
+          }
+          // unlock speech on mobile browsers with a silent utterance inside the tap
+          try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (_) {}
+          $('gate').classList.add('hidden');
+          save(); resolve();
+        };
+      });
+    }
 
     function signature(setup) {
       return [setup.position, setup.stream, setup.typeId, setup.language, setup.difficulty, setup.numQuestions].join('|');
@@ -510,9 +614,9 @@
         updateHeader(); status('listening'); setControls(true);
         questionShownAt = Date.now();
         if (state.current >= state.questions.length) return finish();
-        // Make sure the current question is visible at the bottom
-        var last = state.messages[state.messages.length - 1];
-        if (!last || last.qi !== state.current) askCurrent(true);
+        await gate();
+        resumedAt = Date.now();
+        askCurrent(true);
       } else {
         if (!setup || !setup.language) { location.replace('interview-setup.html'); return; }
         state = {
@@ -530,6 +634,11 @@
         resumedAt = Date.now();
         if (result.source !== 'ai' && OpenAIInterview.isConfigured()) addMessage({ who: 'ai', kind: 'sys', text: t('offline_note') });
         save();
+        await gate();                                   // a tap is needed before the browser lets us speak
+        resumedAt = Date.now(); state.elapsedBefore = 0;
+        var greet = t('greet', { name: firstName(), iv: 'Ananya', role: displayRole(), n: state.questions.length });
+        addMessage({ who: 'ai', kind: 'sys', text: greet });
+        await speak(greet);
         askCurrent(false);
       }
       tickTimer();

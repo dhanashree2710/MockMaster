@@ -164,7 +164,7 @@
     $('ring').dataset.band = score >= 75 ? 'good' : score >= 50 ? 'mid' : 'low';
     $('readiness').textContent = score >= 80 ? t('ready_strong') : score >= 65 ? t('ready_good') : score >= 45 ? t('ready_mid') : t('ready_low');
     var dur = Number(report.duration) || 0;
-    $('reportMeta').textContent = [report.setup && report.setup.position, report.streamName, L.native,
+    $('reportMeta').textContent = [report.setup && (I.localizeRole ? I.localizeRole(report.setup.position, code) : report.setup.position), report.streamName, L.native,
       Math.floor(dur / 60) + 'm ' + (dur % 60) + 's',
       new Date(report.completedAt || Date.now()).toLocaleDateString(L.bcp47, { day: 'numeric', month: 'short', year: 'numeric' })]
       .filter(Boolean).join(' · ');

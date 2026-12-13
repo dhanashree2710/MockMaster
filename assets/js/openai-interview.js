@@ -213,10 +213,60 @@
   function langInstruction(code) {
     var l = langInfo(code);
     if (l.code === 'en') return 'Write in clear, simple English.';
-    return 'Write in ' + l.name + ' (' + l.native + ') using its native script — NOT in English and NOT transliterated in Latin letters. ' +
-      'Keep names of tools, software, tests, standards and proper nouns (e.g. "AutoCAD", "TENS", "GST", "React") in English as they appear in the resume. ' +
-      'Use natural, polite, spoken ' + l.name + ' that a real interviewer in India would use.';
+    return 'OUTPUT LANGUAGE: ' + l.name + ' (' + l.native + ') ONLY, in its native script — NOT English, NOT Latin-letter transliteration, and NO mixing of English words ' +
+      '(say "first", "role", "experience", "team" etc. with the proper ' + l.name + ' words). Only names of software, tools, laws/acts, exams and proper nouns may stay in English (e.g. "AutoCAD", "RTI Act", "GST"). ' +
+      'Use natural, polite, spoken ' + l.name + ' exactly as a real interviewer in India would speak it.';
   }
+  // ---- Language enforcement -------------------------------------------------
+  var SCRIPT = {
+    hi: /[\u0900-\u097F]/g, mr: /[\u0900-\u097F]/g, bn: /[\u0980-\u09FF]/g, as: /[\u0980-\u09FF]/g, gu: /[\u0A80-\u0AFF]/g,
+    pa: /[\u0A00-\u0A7F]/g, ta: /[\u0B80-\u0BFF]/g, te: /[\u0C00-\u0C7F]/g, kn: /[\u0C80-\u0CFF]/g, ml: /[\u0D00-\u0D7F]/g,
+    or: /[\u0B00-\u0B7F]/g, ur: /[\u0600-\u06FF]/g, ar: /[\u0600-\u06FF]/g, ja: /[\u3040-\u30FF\u4E00-\u9FFF]/g, zh: /[\u4E00-\u9FFF]/g
+  };
+  /** true when most letters of `text` are in the script of `code` (Latin-script languages always pass) */
+  function inLanguage(text, code) {
+    var re = SCRIPT[code];
+    if (!re || !text) return true;
+    var t = String(text).replace(/\[[^\]]*\]/g, '');
+    var target = (t.match(re) || []).length;
+    var latin = (t.match(/[A-Za-z]/g) || []).length;
+    return target > 0 && target >= latin * 1.5;
+  }
+  /**
+   * Make sure every listed field is in the interview language. Strings that came back in
+   * English (or mixed) are translated in ONE extra AI call. Returns false if anything is still wrong.
+   */
+  async function ensureLanguage(list, fields, code) {
+    if (!SCRIPT[code] || !list || !list.length) return true;
+    var refs = [];
+    list.forEach(function (o, i) {
+      fields.forEach(function (f) {
+        var v = o && o[f];
+        if (Array.isArray(v)) v.forEach(function (x, j) { if (x && !inLanguage(x, code)) refs.push({ i: i, f: f, j: j, text: String(x) }); });
+        else if (v && !inLanguage(v, code)) refs.push({ i: i, f: f, text: String(v) });
+      });
+    });
+    if (!refs.length) return true;
+    var l = langInfo(code);
+    try {
+      var data = await chat([
+        { role: 'system', content: 'You are a professional translator for job interviews in India. Translate every string into natural, polite, spoken ' + l.name + ' (' + l.native +
+          ') in its native script. Do not leave English words when a common ' + l.name + ' word exists (e.g. "first" → the ' + l.name + ' word). Keep only names of software, tools, laws/acts and proper nouns in English. Keep [placeholders] as they are. ' +
+          'Return strict JSON: { "t": [string, ...] } with exactly the same number of items, in the same order.' },
+        { role: 'user', content: JSON.stringify(refs.map(function (r) { return r.text; })) }
+      ], 0.2);
+      var out = Array.isArray(data.t) ? data.t : (Array.isArray(data.translations) ? data.translations : []);
+      refs.forEach(function (r, k) {
+        var tr = out[k]; if (!tr || !inLanguage(tr, code)) return;
+        if (r.j != null) list[r.i][r.f][r.j] = String(tr); else list[r.i][r.f] = String(tr);
+      });
+    } catch (e) { console.warn('[MockMaster AI] translate failed', e && e.message); }
+    return refs.every(function (r) {
+      var v = r.j != null ? list[r.i][r.f][r.j] : list[r.i][r.f];
+      return inLanguage(v, code);
+    });
+  }
+
   function streamOf(ctx) {
     var id = (ctx.setup && ctx.setup.stream) || (ctx.resume && ctx.resume.stream) ||
       (global.Streams ? Streams.detectFromProfile(ctx.resume || {}, ctx.job || {}).id : 'general');
@@ -319,6 +369,8 @@
       '1. FIELD: The candidate works in ' + stream.name + '. Every role-specific question must be one a real ' + stream.name + ' interviewer would ask.' +
         (isIT ? '' : ' Do NOT ask about programming, software development, coding, databases or other IT topics unless the resume or job description explicitly lists them.'),
       '2. INTERVIEW TYPE: ' + typeGuide + '.',
+      '2b. ROLE FOCUS: At least HALF of the questions must test the target job "' + position + '" itself — its real duties, the laws/rules/procedures/tools it uses, typical day-to-day situations, people it deals with and its ethics. ' +
+        'Use your expert knowledge of what a ' + position + ' does in India, especially when the job description is missing or short. A real interview panel for this post would ask these.',
       '3. GROUNDING: Use the candidate\'s real experience, projects, education and skills. Name the actual company, project, treatment, machine, tool or subject from the resume/JD when you ask about it. ' +
         (nProj ? 'Ask about ' + nProj + ' of their real projects/case work. ' : '') +
         'Never invent facts about the candidate. Do not ask about skills that are in neither the resume nor the JD, except "how would you learn X" for a JD requirement they lack.',
@@ -345,7 +397,8 @@
       '=== CANDIDATE RESUME ===', resumeSummary(resume), '',
       '=== JOB DESCRIPTION ===', jobSummary(job), '',
       prev.length ? '=== PREVIOUSLY ASKED (do not repeat) ===\n' + prev.map(function (q, i) { return (i + 1) + '. ' + q; }).join('\n') + '\n' : '',
-      'Generate exactly ' + num + ' questions now.'
+      'Generate exactly ' + num + ' questions now.',
+      code !== 'en' ? 'REMEMBER: every "question", "explain" and "idealAnswer" must be written fully in ' + langInfo(code).name + ' (' + langInfo(code).native + ').' : ''
     ].join('\n');
 
     var data = await chat([{ role: 'system', content: system }, { role: 'user', content: user }], 0.7);
@@ -373,10 +426,10 @@
       };
     }).filter(function (q) { return q.question && q.question.length > 8 && grounded(q); });
 
-    // Language guard: a non-Latin language must not come back in English
-    if (code !== 'en' && /^(hi|mr|gu|bn|ta|te|kn|ml|pa|or|ur|as|ar|ja|zh)$/.test(code)) {
-      var nonLatin = list.filter(function (q) { return /[^\u0000-ɏ\s\d.,?!'"()\-–—:;\/]/.test(q.question); }).length;
-      if (nonLatin < Math.ceil(list.length * 0.7)) throw new Error('AI answered in the wrong language');
+    // Language guard: anything that came back in English/mixed is translated; what still fails is dropped
+    if (SCRIPT[code]) {
+      await ensureLanguage(list, ['question', 'explain', 'idealAnswer'], code);
+      list = list.filter(function (q) { return inLanguage(q.question, code); });
     }
     if (list.length < Math.min(5, num)) throw new Error('Too few questions in AI response');
 
@@ -412,6 +465,11 @@
     var data = await chat([{ role: 'system', content: system }, { role: 'user', content: user }], 0.4);
     var text = String(data.explanation || data.text || '').trim();
     if (!text) throw new Error('Empty explanation');
+    if (SCRIPT[code] && !inLanguage(text, code)) {
+      var box = [{ t: text }];
+      if (!(await ensureLanguage(box, ['t'], code))) throw new Error('Explanation not in language');
+      text = box[0].t;
+    }
     return text;
   }
 
@@ -470,6 +528,15 @@
         console.warn('[MockMaster AI] grading batch failed', err && err.message);
       }
     }));
+    if (SCRIPT[code]) {
+      var graded = out.filter(Boolean);
+      var ok = await ensureLanguage(graded, ['evaluation', 'betterAnswer', 'improvement', 'strengths'], code);
+      // anything still in English is dropped so the report falls back to in-language text
+      graded.forEach(function (g) {
+        ['evaluation', 'betterAnswer', 'improvement'].forEach(function (f) { if (g[f] && !inLanguage(g[f], code)) g[f] = ''; });
+        g.strengths = (g.strengths || []).filter(function (x) { return inLanguage(x, code); });
+      });
+    }
     return out;
   }
 
@@ -489,12 +556,77 @@
           (a.improvement ? '\n   Fix: ' + a.improvement : '');
       }).join('\n');
     var data = await chat([{ role: 'system', content: system }, { role: 'user', content: user.slice(0, 14000) }], 0.4);
-    return {
+    var res = {
       summary: String(data.summary || '').trim(),
       strengths: (data.strengths || []).map(String).slice(0, 4),
       improvements: (data.improvements || []).map(String).slice(0, 4),
       nextSteps: (data.nextSteps || []).map(String).slice(0, 4)
     };
+    if (SCRIPT[code]) {
+      await ensureLanguage([res], ['summary', 'strengths', 'improvements', 'nextSteps'], code);
+      if (!inLanguage(res.summary, code)) res.summary = '';
+      ['strengths', 'improvements', 'nextSteps'].forEach(function (k) { res[k] = res[k].filter(function (x) { return inLanguage(x, code); }); });
+    }
+    return res;
+  }
+
+  /**
+   * Real-interview behaviour: decide whether the interviewer would ask ONE follow-up
+   * on this answer (vague, very short, a claim worth probing). Returns '' when not needed.
+   */
+  async function followUp(ctx) {
+    var setup = ctx.setup || {}, code = setup.language || 'en', stream = streamOf(ctx);
+    var position = setup.position || stream.name;
+    var system = [
+      'You are a real interviewer for the post of "' + position + '" (' + stream.name + '), style: ' + (setup.style || 'Professional') + '.',
+      'Read the candidate\'s answer to your question. Decide if a real interviewer would ask ONE short follow-up question:',
+      '- YES if the answer is vague, too short, has no example, makes a claim worth checking, or misses the key point.',
+      '- NO if the answer is complete, or it was an introduction/closing question, or the candidate said they do not know.',
+      'A follow-up must dig deeper into THEIR answer (ask for a specific example, how exactly, what result, what rule/step) — never a brand-new topic. Max 25 words.',
+      langInstruction(code),
+      'Return strict JSON: { "ask": true|false, "followUp": string }'
+    ].join('\n');
+    var user = 'Question: ' + ctx.question + '\nCandidate answer: ' + String(ctx.answer || '').slice(0, 1500);
+    var data = await chat([{ role: 'system', content: system }, { role: 'user', content: user }], 0.4);
+    var q = data && data.ask ? String(data.followUp || '').trim() : '';
+    if (q && SCRIPT[code] && !inLanguage(q, code)) {
+      var box = [{ t: q }]; await ensureLanguage(box, ['t'], code); q = inLanguage(box[0].t, code) ? box[0].t : '';
+    }
+    return q.length > 8 ? q : '';
+  }
+
+  /**
+   * 7-day preparation plan written for this candidate, role and language.
+   */
+  async function preparationPlan(ctx) {
+    var setup = ctx.setup || {}, code = setup.language || 'en', stream = streamOf(ctx);
+    var position = setup.position || (ctx.job && (ctx.job.position || ctx.job.title)) || stream.name;
+    var system = [
+      'You are an expert interview coach in India for the post of "' + position + '" (' + stream.name + ').',
+      'Write a practical 7-day interview preparation plan for THIS candidate, based on their resume, the job description, their skill gaps and their last interview scores.',
+      'Each day: a clear focus; 3-4 concrete study tasks (what to read/revise/do, specific to this post — real laws, procedures, tools, topics); 3 practice interview questions for that day; one hands-on activity; and the time needed.',
+      'Day 7 is a full mock interview and revision. Never invent facts about the candidate.',
+      langInstruction(code),
+      'Return strict JSON: { "days": [ { "day": number, "focus": string, "goal": string, "tasks": [string], "questions": [string], "activity": string, "minutes": number } ] }'
+    ].join('\n');
+    var user = [
+      '=== RESUME ===', resumeSummary(ctx.resume).slice(0, 4000),
+      '=== JOB ===', jobSummary(ctx.job).slice(0, 2000),
+      ctx.gaps && ctx.gaps.length ? 'Skill gaps: ' + ctx.gaps.join(', ') : '',
+      ctx.weak && ctx.weak.length ? 'Weak areas from last interview: ' + ctx.weak.join('; ') : '',
+      code !== 'en' ? 'Write everything in ' + langInfo(code).name + ' (' + langInfo(code).native + ').' : ''
+    ].filter(Boolean).join('\n');
+    var data = await chat([{ role: 'system', content: system }, { role: 'user', content: user }], 0.5);
+    var days = (data.days || []).slice(0, 7).map(function (d, i) {
+      return {
+        day: i + 1, focus: String(d.focus || ''), goal: String(d.goal || ''),
+        tasks: (d.tasks || []).map(String).slice(0, 5), questions: (d.questions || []).map(String).slice(0, 4),
+        activity: String(d.activity || ''), minutes: Number(d.minutes) || 60
+      };
+    }).filter(function (d) { return d.focus && d.tasks.length; });
+    if (days.length < 5) throw new Error('Plan too short');
+    if (SCRIPT[code]) await ensureLanguage(days, ['focus', 'goal', 'tasks', 'questions', 'activity'], code);
+    return days;
   }
 
   /**
@@ -561,6 +693,9 @@
     gradeAnswers: gradeAnswers,
     summarizeInterview: summarizeInterview,
     improveResume: improveResume,
+    followUp: followUp,
+    preparationPlan: preparationPlan,
+    inLanguage: inLanguage,
     buildQuestionsSmart: buildQuestionsSmart,
     _resumeSummary: resumeSummary
   };

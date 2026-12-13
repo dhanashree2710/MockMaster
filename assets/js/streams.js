@@ -485,6 +485,31 @@
       }
     },
     {
+      id: 'government', name: 'Government & Public Administration', icon: 'bi-bank2',
+      signals: [[R('\\b(tahsildar|tehsildar|naib tahsildar|mamlatdar|talathi|patwari|lekhpal|collector|deputy collector|sdm|sub.?divisional|bdo|block development|gram ?sevak|panchayat|revenue officer|circle officer|government officer|public administration|civil services?|ias|ips|upsc|mpsc|tnpsc|kpsc|bpsc|uppsc|rpsc|state service|ssc cgl|police sub.?inspector|psi|sti|aso|clerk.typist|municipal|nagar ?parishad|zilla parishad)\\b'), 8],
+        [R('\\b(land revenue|7/12|satbara|mutation|ferfar|record of rights|revenue code|rti|right to information|disaster management|law and order|election duty|government schemes?|e-?governance|noting and drafting)\\b'), 3]],
+      skills: ['Land Revenue Administration', 'Land Records', '7/12 Extract', 'Mutation Entries', 'Revenue Code', 'RTI Act', 'Disaster Management', 'Law and Order',
+        'Public Grievance Redressal', 'Government Schemes', 'Election Duty', 'Office Administration', 'Noting and Drafting', 'E-Governance', 'Public Relations',
+        'Indian Constitution', 'Current Affairs', 'MS Office'],
+      types: [
+        { id: 'administration', label: 'Administration, law & procedures', cats: ['administration'] },
+        { id: 'public', label: 'Public service situations', cats: ['public'] },
+        { id: 'gk', label: 'General knowledge & current affairs', cats: ['gk'] }
+      ],
+      bank: {
+        administration: ['What are the main duties of a Tahsildar / revenue officer in a taluka?',
+          'How is a mutation (ferfar) entry made in land records, and what checks must be done before certifying it?',
+          'What powers does an executive magistrate have to maintain law and order?',
+          'Explain how you would handle an RTI application received by your office.'],
+        public: ['Villagers are protesting outside your office about delayed crop-loss compensation. What do you do?',
+          'Heavy rain has flooded several villages in your taluka at night. What are your first actions?',
+          'A powerful local person pressures you to change a land record in his favour. How do you respond?'],
+        gk: ['What is the role of the district administration in implementing government welfare schemes?',
+          'Which recent government scheme for farmers do you know well, and how is it implemented at the taluka level?'],
+        scenario: ['Two departments blame each other for a delayed public project in your area. How do you resolve it?']
+      }
+    },
+    {
       id: 'general', name: 'Other / General', icon: 'bi-stars',
       signals: [],
       skills: ['Communication', 'Teamwork', 'Problem Solving', 'Time Management', 'MS Office', 'Excel', 'Leadership', 'Customer Handling'],

@@ -13,7 +13,7 @@
     return {
       template: 'classic',
       contact: { name: '', title: '', email: '', phone: '', location: '', linkedin: '', website: '' },
-      summary: '', skills: [], experience: [], education: [], projects: [], certifications: [], languages: []
+      summary: '', skills: [], experience: [], education: [], projects: [], certifications: [], languages: [], achievements: [], declaration: false
     };
   }
 
@@ -124,95 +124,121 @@
     return t.charAt(0).toUpperCase() + t.slice(1);
   }
 
+  // ------------------------------------------------------------ templates
+  // Every template is single-column with standard headings and real text, so all of
+  // them pass ATS parsing; they differ in typography, header style, colour and order.
+  var TEMPLATES = {
+    classic:      { name: 'Classic',      tag: 'Any job',            font: 'helvetica', head: 'center', h: 'rule', accent: [25, 25, 25],   hex: '1A1A1A', order: ['summary', 'skills', 'experience', 'projects', 'education', 'certifications', 'achievements', 'languages'] },
+    modern:       { name: 'Modern',       tag: 'Private sector',     font: 'helvetica', head: 'left',   h: 'rule', accent: [13, 148, 136], hex: '0D9488', order: ['summary', 'skills', 'experience', 'projects', 'education', 'certifications', 'achievements', 'languages'] },
+    professional: { name: 'Professional', tag: 'Experienced',        font: 'helvetica', head: 'band',   h: 'bar',  accent: [30, 58, 95],   hex: '1E3A5F', order: ['summary', 'experience', 'skills', 'projects', 'education', 'certifications', 'achievements', 'languages'] },
+    executive:    { name: 'Executive',    tag: 'Senior / Govt.',     font: 'times',     head: 'center', h: 'caps', accent: [90, 30, 40],   hex: '5A1E28', order: ['summary', 'experience', 'achievements', 'skills', 'education', 'certifications', 'projects', 'languages'] },
+    compact:      { name: 'Compact',      tag: 'One page',           font: 'helvetica', head: 'left',   h: 'caps', accent: [55, 65, 81],   hex: '374151', order: ['summary', 'skills', 'experience', 'education', 'projects', 'certifications', 'achievements', 'languages'], tight: true },
+    fresher:      { name: 'Fresher',      tag: 'Students & freshers', font: 'helvetica', head: 'band',  h: 'rule', accent: [109, 93, 252], hex: '6D5DFC', order: ['summary', 'education', 'projects', 'skills', 'experience', 'certifications', 'achievements', 'languages'] }
+  };
+  var TITLES = { summary: 'Professional Summary', skills: 'Skills', experience: 'Work Experience', projects: 'Projects', education: 'Education',
+    certifications: 'Certifications', achievements: 'Achievements', languages: 'Languages' };
+  function tpl(d) { return TEMPLATES[d.template] || TEMPLATES.classic; }
+  function title(d, sec) { return sec === 'summary' && d.template === 'fresher' ? 'Career Objective' : TITLES[sec]; }
+
   // ------------------------------------------------------------ preview (HTML)
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function contactLine(c) { return [c.phone, c.email, c.location, c.linkedin, c.website].filter(Boolean); }
   function dates(e) { return [e.start, e.end].filter(Boolean).join(' – '); }
 
+  function sectionHTML(d, sec) {
+    var h = [];
+    if (sec === 'summary' && d.summary) h.push('<p>' + esc(d.summary) + '</p>');
+    if (sec === 'skills' && d.skills.length) h.push('<p class="ats-skills">' + d.skills.map(esc).join(' • ') + '</p>');
+    if (sec === 'experience') d.experience.forEach(function (e) {
+      h.push('<div class="ats-item"><div class="ats-row"><strong>' + esc(e.role) + '</strong><span>' + esc(dates(e)) + '</span></div>');
+      var co = [e.company, e.location].filter(Boolean).join(', '); if (co) h.push('<div class="ats-sub">' + esc(co) + '</div>');
+      if (e.bullets.length) h.push('<ul>' + e.bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>');
+      h.push('</div>');
+    });
+    if (sec === 'projects') d.projects.forEach(function (p) {
+      h.push('<div class="ats-item"><div class="ats-row"><strong>' + esc(p.name) + '</strong></div>');
+      if (p.tech) h.push('<div class="ats-sub">' + esc(p.tech) + '</div>');
+      if (p.bullets.length) h.push('<ul>' + p.bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>');
+      h.push('</div>');
+    });
+    if (sec === 'education') d.education.forEach(function (e) {
+      h.push('<div class="ats-item"><div class="ats-row"><strong>' + esc(e.degree) + '</strong><span>' + esc(e.year) + '</span></div>');
+      var sub = [e.school, e.location, e.score].filter(Boolean).join(', '); if (sub) h.push('<div class="ats-sub">' + esc(sub) + '</div>');
+      h.push('</div>');
+    });
+    if (sec === 'certifications' && d.certifications.length) h.push('<ul>' + d.certifications.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>');
+    if (sec === 'achievements' && (d.achievements || []).length) h.push('<ul>' + d.achievements.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>');
+    if (sec === 'languages' && d.languages.length) h.push('<p>' + d.languages.map(esc).join(', ') + '</p>');
+    return h.length ? '<h2>' + esc(title(d, sec)) + '</h2>' + h.join('') : '';
+  }
+
   function renderHTML(d) {
-    var c = d.contact, h = [];
-    h.push('<div class="ats-doc ats-' + esc(d.template) + '">');
-    h.push('<h1>' + esc(c.name || 'Your Name') + '</h1>');
+    var c = d.contact, T = tpl(d), h = [];
+    h.push('<div class="ats-doc ats-' + esc(d.template) + ' head-' + T.head + ' h-' + T.h + (T.tight ? ' tight' : '') + '" style="--acc:#' + T.hex + '">');
+    h.push('<header class="ats-head"><h1>' + esc(c.name || 'Your Name') + '</h1>');
     if (c.title) h.push('<div class="ats-title">' + esc(c.title) + '</div>');
     var cl = contactLine(c); if (cl.length) h.push('<div class="ats-contact">' + cl.map(esc).join(' | ') + '</div>');
-    if (d.summary) h.push('<h2>Professional Summary</h2><p>' + esc(d.summary) + '</p>');
-    if (d.skills.length) h.push('<h2>Skills</h2><p>' + d.skills.map(esc).join(', ') + '</p>');
-    if (d.experience.length) {
-      h.push('<h2>Work Experience</h2>');
-      d.experience.forEach(function (e) {
-        h.push('<div class="ats-item"><div class="ats-row"><strong>' + esc(e.role) + '</strong><span>' + esc(dates(e)) + '</span></div>');
-        var co = [e.company, e.location].filter(Boolean).join(', ');
-        if (co) h.push('<div class="ats-sub">' + esc(co) + '</div>');
-        if (e.bullets.length) h.push('<ul>' + e.bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>');
-        h.push('</div>');
-      });
+    h.push('</header>');
+    T.order.forEach(function (sec) { h.push(sectionHTML(d, sec)); });
+    if (d.declaration) {
+      h.push('<h2>Declaration</h2><p>I hereby declare that the information given above is true to the best of my knowledge and belief.</p>' +
+        '<div class="ats-row ats-sign"><span>Place: ' + esc(c.location ? c.location.split(',')[0] : '') + '</span><span>' + esc(c.name || '') + '</span></div>');
     }
-    if (d.projects.length) {
-      h.push('<h2>Projects</h2>');
-      d.projects.forEach(function (p) {
-        h.push('<div class="ats-item"><div class="ats-row"><strong>' + esc(p.name) + '</strong></div>');
-        if (p.tech) h.push('<div class="ats-sub">' + esc(p.tech) + '</div>');
-        if (p.bullets.length) h.push('<ul>' + p.bullets.map(function (b) { return '<li>' + esc(b) + '</li>'; }).join('') + '</ul>');
-        h.push('</div>');
-      });
-    }
-    if (d.education.length) {
-      h.push('<h2>Education</h2>');
-      d.education.forEach(function (e) {
-        h.push('<div class="ats-item"><div class="ats-row"><strong>' + esc(e.degree) + '</strong><span>' + esc(e.year) + '</span></div>');
-        var sub = [e.school, e.location, e.score].filter(Boolean).join(', ');
-        if (sub) h.push('<div class="ats-sub">' + esc(sub) + '</div>');
-        h.push('</div>');
-      });
-    }
-    if (d.certifications.length) h.push('<h2>Certifications</h2><ul>' + d.certifications.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>');
-    if (d.languages.length) h.push('<h2>Languages</h2><p>' + d.languages.map(esc).join(', ') + '</p>');
     h.push('</div>');
     return h.join('');
   }
 
   // ------------------------------------------------------------ plain blocks (shared by PDF/DOCX)
   function blocks(d) {
-    var c = d.contact, b = [];
+    var c = d.contact, T = tpl(d), b = [];
     b.push({ t: 'name', text: c.name || 'Your Name' });
     if (c.title) b.push({ t: 'title', text: c.title });
     var cl = contactLine(c); if (cl.length) b.push({ t: 'contact', text: cl.join(' | ') });
-    function sec(name) { b.push({ t: 'h', text: name.toUpperCase() }); }
-    if (d.summary) { sec('Professional Summary'); b.push({ t: 'p', text: d.summary }); }
-    if (d.skills.length) { sec('Skills'); b.push({ t: 'p', text: d.skills.join(', ') }); }
-    if (d.experience.length) {
-      sec('Work Experience');
-      d.experience.forEach(function (e) {
-        b.push({ t: 'row', left: e.role, right: dates(e) });
-        var co = [e.company, e.location].filter(Boolean).join(', '); if (co) b.push({ t: 'sub', text: co });
-        e.bullets.forEach(function (x) { b.push({ t: 'li', text: x }); });
-        b.push({ t: 'gap' });
-      });
+    b.push({ t: 'endhead' });
+    function sec(name) { b.push({ t: 'h', text: T.h === 'caps' || T.h === 'bar' || T.h === 'rule' ? name.toUpperCase() : name }); }
+    T.order.forEach(function (k) {
+      if (k === 'summary' && d.summary) { sec(title(d, k)); b.push({ t: 'p', text: d.summary }); }
+      if (k === 'skills' && d.skills.length) { sec(title(d, k)); b.push({ t: 'p', text: d.skills.join(' • ') }); }
+      if (k === 'experience' && d.experience.length) {
+        sec(title(d, k));
+        d.experience.forEach(function (e) {
+          b.push({ t: 'row', left: e.role, right: dates(e) });
+          var co = [e.company, e.location].filter(Boolean).join(', '); if (co) b.push({ t: 'sub', text: co });
+          e.bullets.forEach(function (x) { b.push({ t: 'li', text: x }); });
+          b.push({ t: 'gap' });
+        });
+      }
+      if (k === 'projects' && d.projects.length) {
+        sec(title(d, k));
+        d.projects.forEach(function (p) {
+          b.push({ t: 'row', left: p.name, right: '' });
+          if (p.tech) b.push({ t: 'sub', text: p.tech });
+          p.bullets.forEach(function (x) { b.push({ t: 'li', text: x }); });
+          b.push({ t: 'gap' });
+        });
+      }
+      if (k === 'education' && d.education.length) {
+        sec(title(d, k));
+        d.education.forEach(function (e) {
+          b.push({ t: 'row', left: e.degree, right: e.year });
+          var sub = [e.school, e.location, e.score].filter(Boolean).join(', '); if (sub) b.push({ t: 'sub', text: sub });
+        });
+      }
+      if (k === 'certifications' && d.certifications.length) { sec(title(d, k)); d.certifications.forEach(function (x) { b.push({ t: 'li', text: x }); }); }
+      if (k === 'achievements' && (d.achievements || []).length) { sec(title(d, k)); d.achievements.forEach(function (x) { b.push({ t: 'li', text: x }); }); }
+      if (k === 'languages' && d.languages.length) { sec(title(d, k)); b.push({ t: 'p', text: d.languages.join(', ') }); }
+    });
+    if (d.declaration) {
+      sec('Declaration');
+      b.push({ t: 'p', text: 'I hereby declare that the information given above is true to the best of my knowledge and belief.' });
+      b.push({ t: 'row', left: 'Place: ' + (c.location ? c.location.split(',')[0] : ''), right: c.name || '', plain: true });
     }
-    if (d.projects.length) {
-      sec('Projects');
-      d.projects.forEach(function (p) {
-        b.push({ t: 'row', left: p.name, right: '' });
-        if (p.tech) b.push({ t: 'sub', text: p.tech });
-        p.bullets.forEach(function (x) { b.push({ t: 'li', text: x }); });
-        b.push({ t: 'gap' });
-      });
-    }
-    if (d.education.length) {
-      sec('Education');
-      d.education.forEach(function (e) {
-        b.push({ t: 'row', left: e.degree, right: e.year });
-        var sub = [e.school, e.location, e.score].filter(Boolean).join(', '); if (sub) b.push({ t: 'sub', text: sub });
-      });
-    }
-    if (d.certifications.length) { sec('Certifications'); d.certifications.forEach(function (x) { b.push({ t: 'li', text: x }); }); }
-    if (d.languages.length) { sec('Languages'); b.push({ t: 'p', text: d.languages.join(', ') }); }
     return b;
   }
 
-  // ------------------------------------------------------------ PDF (real text)
+  // ------------------------------------------------------------ PDF (real, selectable text)
   function asciiSafe(s) {
-    return String(s || '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/ /g, ' ');
+    return String(s || '').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, '-').replace(/…/g, '...').replace(/ /g, ' ').replace(/•/g, '•');
   }
   async function toPDF(d, base) {
     if (!(global.jspdf && global.jspdf.jsPDF)) {
@@ -221,44 +247,68 @@
         s.onload = res; s.onerror = function () { rej(new Error('Could not load the PDF library')); }; document.head.appendChild(s);
       });
     }
+    var T = tpl(d);
     var doc = new global.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
-    var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 48, y = M;
-    var accent = d.template === 'modern' ? [13, 148, 136] : [20, 20, 20];
+    var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = T.tight ? 40 : 48, y = M;
+    var F = T.font, acc = T.accent, band = T.head === 'band', center = T.head === 'center';
+    var lh = T.tight ? 1.28 : 1.38, body = T.tight ? 9.6 : 10;
     function need(h) { if (y + h > H - M) { doc.addPage(); y = M; } }
-    function text(str, size, style, color, indent) {
-      doc.setFont('helvetica', style || 'normal'); doc.setFontSize(size); doc.setTextColor.apply(doc, color || [25, 25, 25]);
+    function text(str, size, style, color, indent, align) {
+      doc.setFont(F, style || 'normal'); doc.setFontSize(size); doc.setTextColor.apply(doc, color || [25, 25, 25]);
       var x = M + (indent || 0);
-      doc.splitTextToSize(asciiSafe(str), W - M - x).forEach(function (ln) { need(size * 1.35); doc.text(ln, x, y + size); y += size * 1.35; });
+      doc.splitTextToSize(asciiSafe(str), W - M - x).forEach(function (ln) {
+        need(size * lh);
+        if (align === 'center') doc.text(ln, W / 2, y + size, { align: 'center' }); else doc.text(ln, x, y + size);
+        y += size * lh;
+      });
     }
+    var headTop = 0;
+    if (band) { doc.setFillColor.apply(doc, acc); doc.rect(0, 0, W, 96, 'F'); y = 26; }
+    var white = [255, 255, 255];
     blocks(d).forEach(function (b) {
       switch (b.t) {
-        case 'name': text(b.text, 20, 'bold', accent); y += 2; break;
-        case 'title': text(b.text, 11.5, 'bold', [60, 60, 60]); break;
-        case 'contact': text(b.text, 9.5, 'normal', [70, 70, 70]); y += 4; break;
+        case 'name': text(b.text, T.tight ? 18 : 21, 'bold', band ? white : acc, 0, center ? 'center' : null); y += 1; break;
+        case 'title': text(b.text, 11.5, 'bold', band ? [235, 235, 245] : [70, 70, 70], 0, center ? 'center' : null); break;
+        case 'contact': text(b.text, 9.3, 'normal', band ? [230, 230, 240] : [80, 80, 80], 0, center ? 'center' : null); break;
+        case 'endhead':
+          if (band) y = Math.max(y, 96) + 10;
+          else if (center) { y += 2; doc.setDrawColor.apply(doc, acc); doc.setLineWidth(1.2); doc.line(M, y, W - M, y); y += 6; }
+          else y += 4;
+          break;
         case 'h':
-          need(30); y += 8; doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor.apply(doc, accent);
-          doc.text(b.text, M, y + 11); y += 15; doc.setDrawColor.apply(doc, accent); doc.setLineWidth(0.8); doc.line(M, y, W - M, y); y += 6; break;
-        case 'p': text(b.text, 10, 'normal'); break;
+          need(32); y += T.tight ? 5 : 9;
+          if (T.h === 'bar') {
+            doc.setFillColor(238, 241, 246); doc.rect(M, y, W - 2 * M, 17, 'F'); doc.setFillColor.apply(doc, acc); doc.rect(M, y, 3, 17, 'F');
+            doc.setFont(F, 'bold'); doc.setFontSize(10.5); doc.setTextColor.apply(doc, acc); doc.text(b.text, M + 9, y + 12.2); y += 23;
+          } else if (T.h === 'caps') {
+            doc.setFont(F, 'bold'); doc.setFontSize(10.5); doc.setTextColor.apply(doc, acc);
+            doc.text(b.text, center ? W / 2 : M, y + 11, center ? { align: 'center', charSpace: 1.2 } : { charSpace: 1.2 }); y += 15;
+            doc.setDrawColor(200, 200, 200); doc.setLineWidth(0.5); doc.line(M, y, W - M, y); y += 5;
+          } else {
+            doc.setFont(F, 'bold'); doc.setFontSize(11); doc.setTextColor.apply(doc, acc);
+            doc.text(b.text, M, y + 11); y += 15; doc.setDrawColor.apply(doc, acc); doc.setLineWidth(0.9); doc.line(M, y, W - M, y); y += 6;
+          }
+          break;
+        case 'p': text(b.text, body, 'normal'); break;
         case 'row':
-          need(16); doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(20, 20, 20);
-          var right = asciiSafe(b.right || ''), rw = right ? doc.getTextWidth(right) + 10 : 0;
+          need(16); doc.setFont(F, b.plain ? 'normal' : 'bold'); doc.setFontSize(10.5); doc.setTextColor(20, 20, 20);
+          var right = asciiSafe(b.right || ''), rw = right ? doc.getTextWidth(right) + 12 : 0;
           var left = doc.splitTextToSize(asciiSafe(b.left || ''), W - 2 * M - rw);
           doc.text(left[0] || '', M, y + 10.5);
-          if (right) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.text(right, W - M, y + 10.5, { align: 'right' }); }
+          if (right) { doc.setFont(F, b.plain ? 'bold' : 'normal'); doc.setFontSize(9.5); doc.setTextColor(70, 70, 70); doc.text(right, W - M, y + 10.5, { align: 'right' }); }
           y += 14; if (left.length > 1) text(left.slice(1).join(' '), 10.5, 'bold'); break;
-        case 'sub': text(b.text, 9.5, 'italic', [80, 80, 80]); break;
+        case 'sub': text(b.text, 9.5, 'italic', [85, 85, 85]); break;
         case 'li':
-          doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(25, 25, 25);
+          doc.setFont(F, 'normal'); doc.setFontSize(body); doc.setTextColor(25, 25, 25);
           var ls = doc.splitTextToSize(asciiSafe(b.text), W - 2 * M - 14);
-          ls.forEach(function (ln, i) { need(13.5); if (i === 0) doc.text('•', M + 2, y + 10); doc.text(ln, M + 14, y + 10); y += 13.5; });
+          ls.forEach(function (ln, i) { need(body * lh + 0.5); if (i === 0) { doc.setTextColor.apply(doc, acc); doc.text('•', M + 2, y + body); doc.setTextColor(25, 25, 25); } doc.text(ln, M + 14, y + body); y += body * lh + 0.5; });
           break;
-        case 'gap': y += 4; break;
+        case 'gap': y += T.tight ? 2 : 4; break;
       }
     });
     doc.setProperties({ title: (d.contact.name || 'Resume') + ' - Resume', author: d.contact.name || '', creator: 'MockMaster' });
     return doc.output('blob');
   }
-
   // ------------------------------------------------------------ DOCX (minimal, real Word file)
   var CRC = (function () { var t = []; for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
   function crc32(u8) { var c = 0xFFFFFFFF; for (var i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
@@ -286,7 +336,8 @@
   function x(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function run(text, o) {
     o = o || {};
-    var rp = '<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>' + (o.b ? '<w:b/>' : '') + (o.i ? '<w:i/>' : '') +
+    var f = o.font || 'Calibri';
+    var rp = '<w:rPr><w:rFonts w:ascii="' + f + '" w:hAnsi="' + f + '" w:cs="' + f + '"/>' + (o.b ? '<w:b/>' : '') + (o.i ? '<w:i/>' : '') +
       (o.color ? '<w:color w:val="' + o.color + '"/>' : '') + '<w:sz w:val="' + (o.sz || 21) + '"/></w:rPr>';
     return '<w:r>' + rp + '<w:t xml:space="preserve">' + x(text) + '</w:t></w:r>';
   }
@@ -294,21 +345,26 @@
     o = o || {};
     var pp = '<w:pPr><w:spacing w:before="' + (o.before || 0) + '" w:after="' + (o.after == null ? 40 : o.after) + '"/>' +
       (o.ind ? '<w:ind w:left="360" w:hanging="220"/>' : '') + (o.tab ? '<w:tabs><w:tab w:val="right" w:pos="10080"/></w:tabs>' : '') +
-      (o.border ? '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="' + o.border + '"/></w:pBdr>' : '') + '</w:pPr>';
+      (o.border ? '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="' + o.border + '"/></w:pBdr>' : '') +
+      (o.shade ? '<w:shd w:val="clear" w:color="auto" w:fill="' + o.shade + '"/>' : '') + (o.jc ? '<w:jc w:val="' + o.jc + '"/>' : '') + '</w:pPr>';
     return '<w:p>' + pp + inner + '</w:p>';
   }
   function toDOCX(d) {
-    var accent = d.template === 'modern' ? '0D9488' : '1A1A1A', body = [];
+    var T = tpl(d), accent = T.hex, body = [], center = T.head !== 'left';
+    var font = T.font === 'times' ? 'Times New Roman' : 'Calibri';
+    var band = T.head === 'band', jc = T.head === 'left' ? null : 'center';
+    function R(text, o) { o = o || {}; o.font = font; return run(text, o); }
     blocks(d).forEach(function (b) {
       switch (b.t) {
-        case 'name': body.push(para(run(b.text, { b: 1, sz: 36, color: accent }), { after: 20 })); break;
-        case 'title': body.push(para(run(b.text, { b: 1, sz: 23, color: '444444' }), { after: 20 })); break;
-        case 'contact': body.push(para(run(b.text, { sz: 19, color: '444444' }), { after: 80 })); break;
-        case 'h': body.push(para(run(b.text, { b: 1, sz: 22, color: accent }), { before: 160, after: 60, border: accent })); break;
-        case 'p': body.push(para(run(b.text), { after: 60 })); break;
-        case 'row': body.push(para(run(b.left, { b: 1 }) + (b.right ? '<w:r><w:tab/></w:r>' + run(b.right, { sz: 19 }) : ''), { tab: 1, after: 0, before: 40 })); break;
-        case 'sub': body.push(para(run(b.text, { i: 1, sz: 19, color: '555555' }), { after: 20 })); break;
-        case 'li': body.push(para(run('•\t' + b.text), { ind: 1, after: 20 })); break;
+        case 'name': body.push(para(R(b.text, { b: 1, sz: 40, color: band ? 'FFFFFF' : accent }), { after: 20, jc: band ? 'center' : jc, shade: band ? accent : null })); break;
+        case 'title': body.push(para(R(b.text, { b: 1, sz: 23, color: band ? 'FFFFFF' : '444444' }), { after: 20, jc: band ? 'center' : jc, shade: band ? accent : null })); break;
+        case 'contact': body.push(para(R(b.text, { sz: 19, color: band ? 'FFFFFF' : '444444' }), { after: 60, jc: band ? 'center' : jc, shade: band ? accent : null })); break;
+        case 'endhead': body.push(para('', { after: 60, border: band ? null : accent })); break;
+        case 'h': body.push(para(R(b.text, { b: 1, sz: 22, color: accent }), { before: 180, after: 60, border: T.h === 'bar' ? null : accent, shade: T.h === 'bar' ? 'EEF1F6' : null })); break;
+        case 'p': body.push(para(R(b.text), { after: 60 })); break;
+        case 'row': body.push(para(R(b.left, { b: b.plain ? 0 : 1 }) + (b.right ? '<w:r><w:tab/></w:r>' + R(b.right, { sz: 19, b: b.plain ? 1 : 0 }) : ''), { tab: 1, after: 0, before: 40 })); break;
+        case 'sub': body.push(para(R(b.text, { i: 1, sz: 19, color: '555555' }), { after: 20 })); break;
+        case 'li': body.push(para(R('\u2022\t' + b.text), { ind: 1, after: 20 })); break;
         case 'gap': body.push(para('', { after: 40 })); break;
       }
     });
@@ -328,7 +384,7 @@
       if (b.t === 'h') return '\n' + b.text;
       if (b.t === 'row') return b.left + (b.right ? '  (' + b.right + ')' : '');
       if (b.t === 'li') return '• ' + b.text;
-      if (b.t === 'gap') return '';
+      if (b.t === 'gap' || b.t === 'endhead') return '';
       return b.text;
     }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
@@ -336,6 +392,6 @@
   global.ATSResume = {
     blank: blank, fromParsed: fromParsed, load: load, save: save, lines: lines,
     keywordMatch: keywordMatch, checks: checks, polishBullet: polishBullet,
-    renderHTML: renderHTML, toPDF: toPDF, toDOCX: toDOCX, plainText: plainText
+    renderHTML: renderHTML, toPDF: toPDF, toDOCX: toDOCX, plainText: plainText, TEMPLATES: TEMPLATES
   };
 })(typeof window !== 'undefined' ? window : globalThis);

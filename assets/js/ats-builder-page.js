@@ -73,9 +73,12 @@
     }).join('');
     h.push(section('education', 'bi-mortarboard', 'Education', d.education.length,
       ed + '<button type="button" class="ats-add" data-add="education"><i class="bi bi-plus-lg"></i> Add education</button>', openIds.indexOf('sec_education') >= 0));
-    h.push(section('extra', 'bi-award', 'Certifications & languages', null,
+    h.push(section('extra', 'bi-award', 'Certifications, achievements & languages', null,
       field('Certifications — one per line', 'certifications', d.certifications.join('\n'), { area: 1, rows: 3 }) +
-      field('Languages (comma separated)', 'languages', d.languages.join(', '), { ph: 'English, Hindi, Marathi' }), openIds.indexOf('sec_extra') >= 0));
+      field('Achievements / awards — one per line', 'achievements', (d.achievements || []).join('\n'), { area: 1, rows: 3, ph: 'Cleared MPSC prelims 2025; NSS volunteer of the year' }) +
+      field('Languages (comma separated)', 'languages', d.languages.join(', '), { ph: 'English, Hindi, Marathi' }) +
+      '<label class="d-flex align-items-center gap-2 mt-3" style="font-size:.9rem;color:var(--text)"><input type="checkbox" id="declChk" style="width:auto"' + (d.declaration ? ' checked' : '') + '> Add a declaration at the end (often asked for government jobs)</label>',
+      openIds.indexOf('sec_extra') >= 0));
     $('editor').innerHTML = h.join('');
   }
 
@@ -83,7 +86,7 @@
     var parts = path.split('.'), o = d;
     for (var i = 0; i < parts.length - 1; i++) o = o[isNaN(parts[i]) ? parts[i] : +parts[i]];
     var k = parts[parts.length - 1];
-    if (k === 'bullets' || path === 'certifications') value = A.lines(value);
+    if (k === 'bullets' || path === 'certifications' || path === 'achievements') value = A.lines(value);
     else if (path === 'skills' || path === 'languages') value = String(value).split(/[,\n]/).map(function (x) { return x.trim(); }).filter(Boolean);
     o[k] = value;
   }
@@ -107,11 +110,31 @@
     $('checks').innerHTML = ch.items.map(function (c) {
       return '<li class="' + (c.ok ? 'ok' : 'no') + '"><i class="bi ' + (c.ok ? 'bi-check-circle-fill' : 'bi-exclamation-circle-fill') + '"></i><div>' + esc(c.label) + (c.ok ? '' : '<small>' + esc(c.tip) + '</small>') + '</div></li>';
     }).join('');
-    document.querySelectorAll('.ats-seg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tpl') === d.template); });
     clearTimeout(saveTimer); saveTimer = setTimeout(function () { A.save(d); }, 300);
   }
 
   // ------------------------------------------------------------------ events
+  $('editor').addEventListener('change', function (e) {
+    if (e.target.id === 'declChk') { d.declaration = e.target.checked; refresh(); }
+  });
+  function renderGallery() {
+    var sample = A.fromParsed({ name: 'Priya Sharma', email: 'priya@mail.com', phone: '98765 43210', currentRole: 'Physiotherapist',
+      skills: { technical: ['Manual Therapy', 'Exercise Prescription', 'Electrotherapy', 'Patient Education'] },
+      experience: [{ role: 'Physiotherapist', company: 'Apollo Hospital', duration: '2023 – Present', responsibilities: ['Treated 15+ patients daily', 'Designed home exercise plans for post-surgery patients'] }],
+      education: [{ degree: 'Bachelor of Physiotherapy', institution: 'DY Patil College', year: '2023' }],
+      summary: 'Physiotherapist with hands-on clinical experience in orthopaedic and neuro rehabilitation.' }, {});
+    $('gallery').innerHTML = Object.keys(A.TEMPLATES).map(function (k) {
+      var T = A.TEMPLATES[k]; sample.template = k;
+      return '<button type="button" class="ats-tpl' + (d.template === k ? ' on' : '') + '" data-tpl="' + k + '"><div class="ats-thumb"><div class="ats-paper-mini">' +
+        A.renderHTML(sample) + '</div></div><b>' + esc(T.name) + '</b><small>' + esc(T.tag) + '</small></button>';
+    }).join('');
+    $('tplName').textContent = (A.TEMPLATES[d.template] || A.TEMPLATES.classic).name;
+  }
+  $('gallery').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-tpl]'); if (!b) return;
+    d.template = b.getAttribute('data-tpl'); renderGallery(); refresh();
+    if (window.innerWidth < 992) Utils.showToast((A.TEMPLATES[d.template] || {}).name + ' template selected — see Preview', 'success', 1500);
+  });
   $('editor').addEventListener('input', function (e) {
     var p = e.target.getAttribute('data-path'); if (!p) return;
     setPath(p, e.target.value); refresh();
@@ -140,9 +163,6 @@
       renderEditor(); refresh();
       Utils.showToast('Added "' + k + '" to Skills', 'success', 1600);
     }
-  });
-  document.querySelectorAll('.ats-seg button').forEach(function (b) {
-    b.addEventListener('click', function () { d.template = b.getAttribute('data-tpl'); refresh(); });
   });
   document.querySelectorAll('.ats-tabs button').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -204,6 +224,9 @@
     btn.disabled = false; btn.innerHTML = old;
   });
 
+  if (!A.TEMPLATES[d.template]) d.template = 'classic';
+  if (!d.achievements) d.achievements = [];
+  renderGallery();
   renderEditor();
   refresh();
 })();

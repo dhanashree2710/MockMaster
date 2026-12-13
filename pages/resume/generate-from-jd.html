@@ -45,10 +45,6 @@
           <div class="ats-pill" id="kwPill"><b id="kwScore">–</b><span>Job match</span></div>
         </div>
         <div class="ats-actions">
-          <div class="ats-seg" role="group" aria-label="Template">
-            <button type="button" data-tpl="classic" class="on">Classic</button>
-            <button type="button" data-tpl="modern">Modern</button>
-          </div>
           <button class="btn-outline-app btn-sm" id="aiBtn" type="button"><i class="bi bi-stars"></i> Improve with AI</button>
           <button class="btn-primary-app btn-sm" id="pdfBtn" type="button"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
           <button class="btn-outline-app btn-sm" id="docxBtn" type="button"><i class="bi bi-file-earmark-word"></i> Word</button>
@@ -63,7 +59,14 @@
       </div>
 
       <div class="ats-grid" id="atsGrid" data-tab="edit">
-        <div class="ats-col-edit" id="editor"></div>
+        <div class="ats-col-edit">
+          <details class="ats-sec" open id="sec_templates">
+            <summary><i class="ic bi bi-layout-text-window"></i> Choose a template <span class="cnt" id="tplName"></span></summary>
+            <div class="body"><div class="ats-gallery" id="gallery"></div>
+              <div class="ats-hint mt-2">All templates are single-column with standard headings, so applicant tracking systems read them correctly.</div></div>
+          </details>
+          <div id="editor"></div>
+        </div>
 
         <div class="ats-col-preview">
           <div class="ats-paper" id="atsPreview" aria-label="Resume preview"></div>

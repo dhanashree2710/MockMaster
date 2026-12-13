@@ -55,19 +55,43 @@
 .ats-checks li.ok i { color: var(--success); } .ats-checks li.no i { color: var(--warning); }
 .ats-checks small { display: block; color: var(--text-muted); }
 .ats-paper { background: #fff; color: #1a1a1a; border-radius: 6px; box-shadow: var(--shadow-lg); padding: 34px 38px; font-family: Calibri, Carlito, Arial, Helvetica, sans-serif; font-size: 10.5pt; line-height: 1.38; overflow-wrap: anywhere; }
-.ats-doc h1 { font-size: 20pt; margin: 0 0 2px; letter-spacing: 0; font-weight: 700; }
+.ats-doc { --acc: #1A1A1A; }
+.ats-doc h1 { font-size: 21pt; margin: 0 0 2px; letter-spacing: 0; font-weight: 700; color: var(--acc); }
 .ats-doc .ats-title { font-weight: 700; color: #444; font-size: 11.5pt; }
-.ats-doc .ats-contact { color: #444; font-size: 9.5pt; margin: 2px 0 6px; }
-.ats-doc h2 { font-size: 11pt; text-transform: uppercase; letter-spacing: .04em; margin: 12px 0 5px; padding-bottom: 2px; border-bottom: 1px solid #1a1a1a; }
+.ats-doc .ats-contact { color: #4a4a4a; font-size: 9.3pt; margin: 2px 0 6px; }
+.ats-doc .ats-head { margin-bottom: 4px; }
+.ats-doc.head-center .ats-head { text-align: center; border-bottom: 1.6px solid var(--acc); padding-bottom: 6px; }
+.ats-doc.head-band .ats-head { background: var(--acc); color: #fff; margin: -34px -38px 10px; padding: 22px 38px 16px; text-align: center; }
+.ats-doc.head-band .ats-head h1, .ats-doc.head-band .ats-title, .ats-doc.head-band .ats-contact { color: #fff; }
+.ats-doc.head-band .ats-contact { opacity: .9; }
+.ats-doc h2 { font-size: 10.8pt; text-transform: uppercase; letter-spacing: .05em; margin: 12px 0 5px; padding-bottom: 2px; color: var(--acc); }
+.ats-doc.h-rule h2 { border-bottom: 1.2px solid var(--acc); }
+.ats-doc.h-bar h2 { background: #EEF1F6; border-left: 3px solid var(--acc); padding: 3px 8px; }
+.ats-doc.h-caps h2 { letter-spacing: .14em; border-bottom: 1px solid #ccc; }
+.ats-doc.head-center.h-caps h2 { text-align: center; }
+.ats-doc.ats-executive { font-family: 'Times New Roman', Tinos, Georgia, serif; }
+.ats-doc.tight { font-size: 9.8pt; line-height: 1.28; }
+.ats-doc.tight h2 { margin: 8px 0 3px; }
 .ats-doc p { margin: 0 0 4px; }
 .ats-doc ul { margin: 2px 0 6px; padding-left: 18px; }
 .ats-doc li { margin-bottom: 2px; }
+.ats-doc li::marker { color: var(--acc); }
 .ats-doc .ats-item { margin-bottom: 6px; }
 .ats-doc .ats-row { display: flex; justify-content: space-between; gap: 10px; }
 .ats-doc .ats-row span { color: #444; font-size: 9.5pt; white-space: nowrap; }
 .ats-doc .ats-sub { font-style: italic; color: #555; font-size: 9.5pt; }
-.ats-doc.ats-modern h1, .ats-doc.ats-modern h2 { color: #0D9488; }
-.ats-doc.ats-modern h2 { border-bottom-color: #0D9488; }
+.ats-doc .ats-sign { margin-top: 14px; font-weight: 700; }
+@media (max-width: 520px) { .ats-doc.head-band .ats-head { margin: -20px -18px 10px; padding: 16px 18px 12px; } }
+/* template gallery */
+.ats-gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .7rem; }
+.ats-tpl { border: 2px solid var(--border); border-radius: var(--radius-md); background: var(--surface); padding: .45rem; cursor: pointer; text-align: left; transition: var(--transition); position: relative; }
+.ats-tpl:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.ats-tpl.on { border-color: var(--primary); box-shadow: var(--shadow-glow); }
+.ats-tpl.on::after { content: '\F26E'; font-family: bootstrap-icons; position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; border-radius: 50%; background: var(--primary); color: #fff; display: grid; place-items: center; font-size: .8rem; }
+.ats-thumb { height: 170px; overflow: hidden; border-radius: 6px; background: #fff; border: 1px solid #e5e7eb; position: relative; }
+.ats-thumb .ats-paper-mini { width: 595px; transform: scale(.235); transform-origin: top left; padding: 34px 38px; background: #fff; color: #1a1a1a; font-family: Calibri, Carlito, Arial, sans-serif; font-size: 10.5pt; line-height: 1.38; pointer-events: none; }
+.ats-tpl b { display: block; font-size: .85rem; margin-top: .4rem; }
+.ats-tpl small { color: var(--text-muted); font-size: .72rem; }
 .ats-seg { display: inline-flex; background: var(--surface-sunken); border-radius: var(--radius-full); padding: 3px; }
 .ats-seg button { border: 0; background: transparent; padding: .35rem .75rem; border-radius: var(--radius-full); font-weight: 700; font-size: .8rem; color: var(--text-muted); }
 .ats-seg button.on { background: var(--surface); color: var(--primary); box-shadow: var(--shadow-sm); }

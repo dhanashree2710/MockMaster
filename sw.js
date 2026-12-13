@@ -3,7 +3,7 @@
  * - Static assets + approved CDN libraries/fonts: stale-while-revalidate
  * - Supabase / AI / any other origin: never cached (always network)
  */
-const CACHE = 'mockmaster-v4.2';
+const CACHE = 'mockmaster-v5.0';
 const PRECACHE = [
   './',
   './index.html',
@@ -26,6 +26,9 @@ const PRECACHE = [
   './assets/js/openai-interview.js',
   './assets/js/permissions.js',
   './assets/js/report-pdf.js',
+  './assets/js/voice.js',
+  './assets/js/prep-plan.js',
+  './assets/css/prep-plan.css',
   './assets/js/ats-resume.js',
   './assets/js/ats-builder-page.js',
   './assets/css/ats-resume.css',
@@ -96,6 +99,7 @@ self.addEventListener('fetch', (event) => {
       req.mode === 'navigate' ||
       url.pathname.endsWith('.html') ||
       url.pathname.endsWith('.js') ||
+      url.pathname.endsWith('.css') ||
       url.pathname.endsWith('.webmanifest')
     );
 

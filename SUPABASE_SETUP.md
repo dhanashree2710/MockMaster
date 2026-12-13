@@ -23,6 +23,15 @@ number saved on their account + a new password**. The password changes at once.
   `select public.admin_set_password('user@example.com', 'TheirNewPassword1');`
 * Nothing to configure in Supabase e-mail settings.
 
+## 2c. Natural interviewer voice (optional, recommended for Indian languages)
+Phones read questions with their own voices; some phones/computers have no Marathi, Tamil… voice.
+For a natural voice everywhere:
+1. Google Cloud console → enable **Cloud Text-to-Speech API** → create an API key (restrict it to that API).
+2. `supabase secrets set GOOGLE_TTS_API_KEY=your_key`
+3. `supabase functions deploy tts`
+4. In `assets/js/config.js` set `ttsCloudUrl: 'https://<project-ref>.supabase.co/functions/v1/tts'`.
+Free tier covers about 1–4 million characters a month.
+
 ## 3. Deploy the edge functions (AI + payments)
 
 ```

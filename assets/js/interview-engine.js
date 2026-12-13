@@ -65,7 +65,8 @@
     var T = (I && I.templates(code)) || I.templates('en');
     var outLang = I.templates(code) ? code : 'en';
     var role = String(setup.position || job.position || job.title || resume.currentRole || stream.name).trim();
-    var vars = { role: role, field: stream.name };
+    if (outLang !== 'en' && I.localizeRole) role = I.localizeRole(role, outLang);
+    var vars = { role: role, field: outLang === 'en' ? stream.name : role };
 
     function make(key, extra, meta) {
       var t = T[key]; if (!t) return null;
@@ -93,6 +94,16 @@
       head.push(make('exp', { exp: where }, { type: 'resume', level: 'basic', basedOn: exp0.company || exp0.role }));
     }
 
+    // Questions about the target job itself (duties, rules, situations) — always part of a real interview
+    var roleKeys = typeId === 'hr' ? ['role_ethics', 'role_people']
+      : typeId === 'scenario' ? ['role_people', 'role_ethics', 'role_challenge', 'role_first_week']
+      : ['role_duties', 'role_knowledge', 'role_challenge', 'role_first_week', 'role_people', 'role_ethics'];
+    var roleBudget = typeId === 'hr' ? 2 : Math.max(2, Math.round(num * 0.3));
+    var roleQs = roleKeys.slice(0, roleBudget).map(function (k) {
+      return make(k, null, { type: k === 'role_people' || k === 'role_ethics' || k === 'role_first_week' ? 'scenario' : 'role', level: 'intermediate', basedOn: role });
+    });
+    head = head.concat(roleQs.slice(0, 2));
+
     var bank = [];
     if (outLang === 'en' && global.Streams) {
       bank = shuffle(Streams.bankFor(streamId, typeId)).map(function (b) {
@@ -101,6 +112,7 @@
     }
 
     if (typeId === 'hr') {
+      roleQs.slice(2).forEach(function (q) { middle.push(q); });
       middle.push(make('strength', null, { type: 'hr', level: 'basic' }));
       middle.push(make('behavioral', null, { type: 'behavioral', level: 'intermediate' }));
       middle.push(make('team', null, { type: 'behavioral', level: 'intermediate' }));
@@ -108,13 +120,14 @@
       middle.push(make('scenario', null, { type: 'scenario', level: 'intermediate' }));
       if (proj[0]) middle.push(make('project', { project: proj[0].name }, { type: 'project', level: 'intermediate', basedOn: proj[0].name }));
     } else if (typeId === 'scenario') {
+      roleQs.slice(2).forEach(function (q) { middle.push(q); });
       bank.filter(function (b) { return b.type === 'scenario'; }).forEach(function (b) { middle.push(b); });
       middle.push(make('scenario', null, { type: 'scenario', level: 'intermediate' }));
       middle.push(make('behavioral', null, { type: 'behavioral', level: 'intermediate' }));
       middle.push(make('team', null, { type: 'behavioral', level: 'intermediate' }));
       bank.filter(function (b) { return b.type !== 'scenario'; }).slice(0, 3).forEach(function (b) { middle.push(b); });
     } else {
-      var tech = [], soft = [];
+      var tech = roleQs.slice(2), soft = [];
       proj.slice(0, num >= 10 ? 2 : 1).forEach(function (p) {
         tech.push(make('project', { project: p.name }, { type: 'project', level: 'intermediate', basedOn: p.name }));
       });

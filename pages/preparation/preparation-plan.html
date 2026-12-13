@@ -4,7 +4,7 @@
   <script src="../../assets/js/safe-html.js"></script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#4f46e5">
+  <meta name="theme-color" content="#0D9488">
   <title>Preparation Plan — MockMaster</title>
   <link href="../../vendor/bootstrap/bootstrap.min.css" rel="stylesheet">
   <link href="../../vendor/bootstrap-icons/font/bootstrap-icons.min.css" rel="stylesheet">
@@ -18,6 +18,7 @@
   <link rel="icon" type="image/png" href="../../assets/images/favicon.png">
   <link rel="apple-touch-icon" href="../../assets/images/apple-touch-icon.png">
   <link href="../../assets/css/theme-v4.css" rel="stylesheet">
+  <link href="../../assets/css/prep-plan.css" rel="stylesheet">
 </head>
 <body>
   <nav class="navbar-app">
@@ -40,35 +41,38 @@
       </div>
 
       <div class="page-header">
-        <h1>Your Personalized Interview Plan</h1>
-        <p id="planSubtitle">Based on your resume, the target role, and detected skill gaps.</p>
+        <h1>Your <span class="hl">7-Day</span> Interview Plan</h1>
+        <p id="planSubtitle">Built from your resume, the job and your last interview.</p>
       </div>
 
-      <div class="row g-4">
-        <div class="col-lg-8">
-          <div class="card-app">
-            <div class="card-body">
-              <h6 class="fw-bold mb-4">7-Day Preparation Plan</h6>
-              <div class="d-flex flex-column gap-3" id="planList"></div>
-            </div>
-          </div>
+      <div class="pp-top card-app">
+        <div class="pp-ring" id="ppRing"><svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="27" class="t"/><circle cx="32" cy="32" r="27" class="v" id="ppRingVal"/></svg><b id="ppPct">0%</b></div>
+        <div class="pp-top-text">
+          <strong id="ppRole">—</strong>
+          <span id="ppMeta" class="text-muted small"></span>
         </div>
-        <div class="col-lg-4">
-          <div class="card-app mb-3">
-            <div class="card-body">
-              <h6 class="fw-bold mb-3">Skill Gap Priority</h6>
-              <div id="gapList"></div>
-            </div>
-          </div>
-          <div class="card-app">
-            <div class="card-body text-center">
-              <h6 class="fw-bold mb-2">Ready for a mock interview?</h6>
-              <p class="text-muted small mb-3">Practice with an AI interviewer that knows your resume and the job.</p>
-              <a href="../interview/interview-setup.html" class="btn-primary-app w-100">
-                Start AI Interview <i class="bi bi-mic ms-1"></i>
-              </a>
-            </div>
-          </div>
+        <div class="pp-top-actions">
+          <select id="ppLang" class="form-select form-control-app" aria-label="Plan language"></select>
+          <button class="btn-primary-app" id="ppAiBtn" type="button"><i class="bi bi-stars"></i> <span>Personalise with AI</span></button>
+        </div>
+      </div>
+      <div class="pp-note small" id="ppNote"></div>
+
+      <div class="pp-days" id="planList"></div>
+
+      <div class="row g-3 mt-1">
+        <div class="col-md-6">
+          <div class="card-app h-100"><div class="card-body">
+            <h6 class="fw-bold mb-3">Skill gap priority</h6>
+            <div id="gapList"></div>
+          </div></div>
+        </div>
+        <div class="col-md-6">
+          <div class="card-app h-100"><div class="card-body text-center">
+            <h6 class="fw-bold mb-2">Ready for a mock interview?</h6>
+            <p class="text-muted small mb-3">Practise with an AI interviewer that knows your resume and the job — in your language.</p>
+            <a href="../interview/interview-setup.html" class="btn-primary-app w-100">Start AI interview <i class="bi bi-mic ms-1"></i></a>
+          </div></div>
         </div>
       </div>
     </div>
@@ -88,176 +92,94 @@
   <script src="../../assets/js/app.js"></script>
   <script src="../../assets/js/streams.js"></script>
   <script src="../../assets/js/interview-questions.js"></script>
+  <script src="../../assets/js/i18n-interview.js"></script>
+  <script src="../../assets/js/openai-interview.js"></script>
+  <script src="../../assets/js/prep-plan.js"></script>
   <script>
-    (function () {
-      const resume = Utils.getStored(STORAGE_KEYS.resume, null) || {};
-      const job = Utils.getStored(STORAGE_KEYS.job, null) || {};
-      const match = Utils.getStored(STORAGE_KEYS.match, { score: 0, matched: [], missing: [], partial: [] });
-      const position = job.position || job.title || resume.currentRole || 'Target Role';
-      const domain = (window.InterviewQuestions && InterviewQuestions.detectDomain)
-        ? InterviewQuestions.detectDomain(position, job, resume, {})
-        : 'general';
+  (function () {
+    var $ = function (id) { return document.getElementById(id); };
+    function esc(t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+    var resume = Utils.getStored(STORAGE_KEYS.resume, null) || {};
+    var job = Utils.getStored(STORAGE_KEYS.job, null) || {};
+    var match = Utils.getStored(STORAGE_KEYS.match, null) || {};
+    var last = {}; try { last = JSON.parse(localStorage.getItem('mm_last_setup') || '{}') || {}; } catch (_) {}
+    var lastReport = null; try { lastReport = JSON.parse(localStorage.getItem('mm_last_report') || 'null'); } catch (_) {}
+    var position = (job.position || job.title || last.position || resume.currentRole || '').replace(/[*_`#]+/g, '').trim() || 'Target role';
+    var byTitle = window.Streams ? Streams.detect({ title: position }) : { id: 'general' };
+    var stream = byTitle.id !== 'general' ? byTitle.id : (last.stream || resume.stream || 'general');
+    var weak = lastReport && lastReport.answers ? lastReport.answers.slice().sort(function (a, b) { return (a.score || 0) - (b.score || 0); }).slice(0, 3).map(function (a) { return a.question; }) : [];
 
-      document.getElementById('planSubtitle').textContent =
-        'Based on your resume and the ' + position + ' role' + (match.missing && match.missing.length
-          ? ' — focus on: ' + match.missing.slice(0, 3).join(', ')
-          : '') + '.';
+    InterviewI18n.LANGS.forEach(function (l) { var o = document.createElement('option'); o.value = l.code; o.textContent = l.native; $('ppLang').appendChild(o); });
+    $('ppLang').value = last.language || 'en';
+    $('ppRole').textContent = position;
+    $('ppMeta').textContent = (window.Streams ? Streams.get(stream).name : '') + (match.missing && match.missing.length ? ' · gaps: ' + match.missing.slice(0, 3).join(', ') : '');
+    $('planSubtitle').textContent = 'A day-by-day plan for the ' + position + ' interview — tasks, practice questions and an activity for each day. Tick tasks as you finish them.';
 
-      // Domain-specific 7-day plans
-      const PLANS = {
-        data: [
-          { day: 1, title: 'SQL Fundamentals', desc: 'SELECT, WHERE, GROUP BY, JOINs, aggregates — practice with sample data' },
-          { day: 2, title: 'Excel & Spreadsheets', desc: 'Pivot tables, VLOOKUP/XLOOKUP, charts, data cleaning tips' },
-          { day: 3, title: 'BI Tools (Tableau / Power BI)', desc: 'Dashboards, filters, calculated fields, storytelling with data' },
-          { day: 4, title: 'Statistics & Metrics', desc: 'Mean/median, correlation, KPIs, basic A/B testing ideas' },
-          { day: 5, title: 'Behavioral & Communication', desc: 'STAR method, explaining insights to non-technical stakeholders' },
-          { day: 6, title: 'Project Stories', desc: 'Structure 2–3 analysis projects from your resume for interview discussion' },
-          { day: 7, title: 'Full Mock Interview', desc: 'End-to-end Data Analyst mock with AI interviewer' }
-        ],
-        frontend: [
-          { day: 1, title: 'JavaScript Fundamentals', desc: 'Closures, event loop, async/await, ES6+' },
-          { day: 2, title: 'React Deep Dive', desc: 'Hooks, state, performance, component patterns' },
-          { day: 3, title: 'HTML / CSS & Responsive', desc: 'Semantic HTML, box model, flex/grid, accessibility' },
-          { day: 4, title: 'APIs & Browser Tools', desc: 'fetch, error handling, DevTools, debugging' },
-          { day: 5, title: 'Behavioral Questions', desc: 'STAR method, teamwork, mentoring' },
-          { day: 6, title: 'Project Discussion', desc: 'Walk through 2 projects from your resume with clear impact' },
-          { day: 7, title: 'Full Mock Interview', desc: 'End-to-end frontend mock with AI interviewer' }
-        ],
-        backend: [
-          { day: 1, title: 'APIs & HTTP', desc: 'REST, status codes, auth (JWT), error handling' },
-          { day: 2, title: 'Databases', desc: 'SQL vs NoSQL, indexing, transactions, basic design' },
-          { day: 3, title: 'Server Framework', desc: 'Middleware, routing, validation in your stack' },
-          { day: 4, title: 'Security & Scale', desc: 'SQL injection, rate limits, caching, logs' },
-          { day: 5, title: 'Behavioral Questions', desc: 'STAR method, ownership, incident stories' },
-          { day: 6, title: 'Project Discussion', desc: 'System design of one backend service from your resume' },
-          { day: 7, title: 'Full Mock Interview', desc: 'End-to-end backend mock with AI interviewer' }
-        ],
-        fullstack: [
-          { day: 1, title: 'Frontend Core', desc: 'JS/React (or your stack) + responsive UI' },
-          { day: 2, title: 'Backend Core', desc: 'APIs, auth, DB basics' },
-          { day: 3, title: 'Integration', desc: 'Connecting UI to API, error states, auth flow' },
-          { day: 4, title: 'Data & SQL', desc: 'Queries and simple schema design' },
-          { day: 5, title: 'Behavioral Questions', desc: 'STAR method, trade-offs you made' },
-          { day: 6, title: 'Project Discussion', desc: 'Full-stack project end-to-end story' },
-          { day: 7, title: 'Full Mock Interview', desc: 'End-to-end full-stack mock with AI interviewer' }
-        ],
-        hr: [
-          { day: 1, title: 'Recruitment Cycle', desc: 'Sourcing, screening, interviews, offers' },
-          { day: 2, title: 'JD & Screening', desc: 'Job description vs specification, resume screening' },
-          { day: 3, title: 'Employee Relations', desc: 'Engagement, difficult conversations, policies' },
-          { day: 4, title: 'Metrics & Process', desc: 'Time-to-hire, quality of hire, funnel metrics' },
-          { day: 5, title: 'Behavioral Questions', desc: 'STAR stories on conflict, leadership, confidentiality' },
-          { day: 6, title: 'Role-Specific Cases', desc: 'Practice scenarios from the job description' },
-          { day: 7, title: 'Full Mock Interview', desc: 'End-to-end HR mock with AI interviewer' }
-        ],
-        training: [
-          { day: 1, title: 'Adult Learning Basics', desc: 'Needs analysis, learning styles, engagement' },
-          { day: 2, title: 'Curriculum Design', desc: 'Outcomes, agenda, assessments for workshops' },
-          { day: 3, title: 'Delivery Skills', desc: 'Facilitation, handling tough participants' },
-          { day: 4, title: 'Measurement', desc: 'Feedback forms, Kirkpatrick levels, ROI ideas' },
-          { day: 5, title: 'Behavioral Questions', desc: 'STAR stories on impact and stakeholders' },
-          { day: 6, title: 'Program Case Study', desc: 'Design a 2-day workshop from a sample brief' },
-          { day: 7, title: 'Full Mock Interview', desc: 'End-to-end L&D / Trainer mock with AI interviewer' }
-        ],
-        qa: [
-          { day: 1, title: 'Testing Fundamentals', desc: 'Test types, bug life cycle, severity vs priority' },
-          { day: 2, title: 'Test Design', desc: 'Cases, boundary, exploratory testing' },
-          { day: 3, title: 'Automation Basics', desc: 'Frameworks you use, when to automate' },
-          { day: 4, title: 'API & UI Testing', desc: 'Tools and approach for this role' },
-          { day: 5, title: 'Behavioral Questions', desc: 'STAR — quality ownership, deadlines vs quality' },
-          { day: 6, title: 'Project Discussion', desc: 'A testing project from your resume' },
-          { day: 7, title: 'Full Mock Interview', desc: 'End-to-end QA mock with AI interviewer' }
-        ],
-        devops: [
-          { day: 1, title: 'CI/CD Basics', desc: 'Pipelines, build, deploy, rollback' },
-          { day: 2, title: 'Containers & Cloud', desc: 'Docker, Kubernetes basics, cloud services' },
-          { day: 3, title: 'Monitoring & Reliability', desc: 'Logs, metrics, alerts, SLOs' },
-          { day: 4, title: 'Infra as Code', desc: 'Terraform / Ansible concepts if relevant' },
-          { day: 5, title: 'Behavioral Questions', desc: 'STAR — incidents, on-call, collaboration' },
-          { day: 6, title: 'Project Discussion', desc: 'A pipeline or infra project from your resume' },
-          { day: 7, title: 'Full Mock Interview', desc: 'End-to-end DevOps mock with AI interviewer' }
-        ],
-        general: [
-          { day: 1, title: 'Role Fundamentals', desc: 'Core concepts and tools for ' + position },
-          { day: 2, title: 'Tools & Processes', desc: 'Day-to-day tools mentioned in the job description' },
-          { day: 3, title: 'Domain Knowledge', desc: 'Industry and domain topics for this role' },
-          { day: 4, title: 'Skill Gaps', desc: 'Focus on missing skills: ' + ((match.missing || []).slice(0, 3).join(', ') || 'listed in JD') },
-          { day: 5, title: 'Behavioral Questions', desc: 'STAR method — teamwork, conflict, learning' },
-          { day: 6, title: 'Project / Experience Stories', desc: 'Structure 2–3 resume experiences for this role' },
-          { day: 7, title: 'Full Mock Interview', desc: 'End-to-end mock for ' + position }
-        ]
-      };
+    var KEY = 'mm_prep_plan_v2', key = (position + '|' + $('ppLang').value).toLowerCase();
+    var store = {}; try { store = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (_) {}
+    function saveStore() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (_) {} }
 
-      // If missing skills look analytical, prefer data plan even if domain is general
-      const missBlob = ((match.missing || []).concat(match.matched || []).join(' ') + ' ' + position).toLowerCase();
-      let planKey = domain;
-      if (/tableau|power\s*bi|sql|excel|statistics|data\s*analyst|analytics/i.test(missBlob) && planKey === 'general') {
-        planKey = 'data';
-      }
-      if (/react|javascript|frontend|html|css/i.test(missBlob) && planKey === 'general') {
-        planKey = 'frontend';
-      }
+    function current() {
+      key = (position + '|' + $('ppLang').value).toLowerCase();
+      if (!store[key]) store[key] = { days: PrepPlan.build({ resume: resume, job: job, match: match, weak: weak, setup: { position: position, stream: stream, language: $('ppLang').value } }), done: {}, source: 'offline' };
+      return store[key];
+    }
 
-      // Non-IT fields (physiotherapy, mechanical, finance, nursing …): build the plan from the field itself
-      const streamInfo = window.Streams ? Streams.detectFromProfile(resume, job) : null;
-      const sid = resume.stream || (streamInfo && streamInfo.id) || 'general';
-      if (window.Streams && sid !== 'it_software' && sid !== 'data' && sid !== 'general') {
-        const st = Streams.get(sid);
-        const topics = st.types.slice(0, 3);
-        const ex = (cat) => { const q = (st.bank[cat] || [])[0]; return q ? ' Practise: "' + q + '"' : ''; };
-        PLANS.__stream = topics.map((t, i) => ({ day: i + 1, title: t.label, desc: 'Revise the core ' + st.name.toLowerCase() + ' topics for this area and prepare one real example.' + ex(t.cats[0]) }))
-          .concat([
-            { day: topics.length + 1, title: 'Skill Gaps', desc: 'Close the gaps in the job description: ' + ((match.missing || []).slice(0, 3).join(', ') || 'review required skills') },
-            { day: topics.length + 2, title: 'Situations & Behavioural', desc: 'STAR answers for difficult situations at work.' + ex('scenario') },
-            { day: topics.length + 3, title: 'Your Experience Stories', desc: 'Prepare 2–3 stories from your resume (internship, projects, patients/clients/sites).' },
-            { day: topics.length + 4, title: 'Full Mock Interview', desc: 'End-to-end ' + st.name + ' mock with the AI interviewer' }
-          ]).slice(0, 7).map((d, i) => Object.assign(d, { day: i + 1 }));
-        planKey = '__stream';
-      }
-
-      const plan = PLANS[planKey] || PLANS.general;
-
-      // Inject missing skills into Day 4 if useful
-      if (match.missing && match.missing.length && plan[3]) {
-        plan[3] = {
-          day: 4,
-          title: 'Priority Skill Gaps',
-          desc: 'Focus practice on: ' + match.missing.slice(0, 5).join(', ')
-        };
-      }
-
-      document.getElementById('planList').innerHTML = plan.map(d => `
-        <div class="d-flex gap-3 align-items-start p-3 rounded-app" style="background:var(--surface-hover);">
-          <div class="rounded-circle d-flex align-items-center justify-content-center flex-shrink-0"
-               style="width:40px;height:40px;background:var(--gradient-primary);color:white;font-weight:700;">${esc(d.day)}</div>
-          <div>
-            <strong>Day ${esc(d.day)}: ${esc(d.title)}</strong>
-            <p class="text-muted small mb-0">${esc(d.desc)}</p>
-          </div>
-        </div>
-      `).join('');
-
-      // Skill gap bars from match
-      const gaps = [];
-      (match.missing || []).forEach((s, i) => gaps.push({ name: s, pct: Math.max(15, 40 - i * 5) }));
-      (match.partial || []).forEach((s, i) => gaps.push({ name: s, pct: 50 + i * 5 }));
-      (match.matched || []).slice(0, 3).forEach((s, i) => gaps.push({ name: s, pct: 75 + i * 5 }));
-      if (!gaps.length) {
-        gaps.push({ name: 'Core role skills', pct: 60 });
-        gaps.push({ name: 'Job-specific tools', pct: 40 });
-      }
-
-      document.getElementById('gapList').innerHTML = gaps.slice(0, 6).map(g => {
-        const pct = Math.min(95, Math.max(10, g.pct));
-        const ok = pct >= 70;
-        return `
-          <div class="skill-row">
-            <span class="skill-name">${esc(g.name)}</span>
-            <div class="skill-bar-wrap"><div class="progress-app${ok ? ' success' : ''}"><div class="bar" style="width:${pct}%"></div></div></div>
-            <span class="skill-pct">${pct}%</span>
-          </div>`;
+    function render() {
+      var plan = current(), total = 0, done = 0;
+      $('planList').innerHTML = plan.days.map(function (d, di) {
+        var tasks = d.tasks.map(function (t, ti) {
+          var id = di + '_' + ti, on = !!plan.done[id]; total++; if (on) done++;
+          return '<label class="pp-task' + (on ? ' on' : '') + '"><input type="checkbox" data-task="' + id + '"' + (on ? ' checked' : '') + '><span>' + esc(t) + '</span></label>';
+        }).join('');
+        var dayDone = d.tasks.every(function (_, ti) { return plan.done[di + '_' + ti]; });
+        return '<details class="pp-day' + (dayDone ? ' complete' : '') + '"' + (di === firstOpen(plan) ? ' open' : '') + '>' +
+          '<summary><span class="pp-num">' + (dayDone ? '<i class="bi bi-check-lg"></i>' : d.day) + '</span><span class="pp-h"><small>Day ' + d.day + ' · ' + (d.minutes || 60) + ' min</small><b>' + esc(d.focus) + '</b></span><i class="bi bi-chevron-down pp-chev"></i></summary>' +
+          '<div class="pp-body">' + (d.goal ? '<p class="pp-goal"><i class="bi bi-bullseye"></i> ' + esc(d.goal) + '</p>' : '') +
+          '<div class="pp-label">Tasks</div>' + tasks +
+          (d.questions && d.questions.length ? '<div class="pp-label">Practice questions — answer aloud</div><ol class="pp-qs">' + d.questions.map(function (q) { return '<li>' + esc(q) + '</li>'; }).join('') + '</ol>' : '') +
+          (d.activity ? '<div class="pp-activity"><i class="bi bi-lightning-charge-fill"></i> ' + esc(d.activity) + '</div>' : '') +
+          '</div></details>';
       }).join('');
-    })();
+      var pct = total ? Math.round(done / total * 100) : 0;
+      $('ppPct').textContent = pct + '%';
+      var c = 2 * Math.PI * 27; $('ppRingVal').style.strokeDasharray = c; $('ppRingVal').style.strokeDashoffset = c * (1 - pct / 100);
+      $('ppNote').textContent = plan.source === 'ai' ? 'Personalised by AI for your resume and this job.' : '';
+    }
+    function firstOpen(plan) {
+      for (var i = 0; i < plan.days.length; i++) if (!plan.days[i].tasks.every(function (_, ti) { return plan.done[i + '_' + ti]; })) return i;
+      return -1;
+    }
+    $('planList').addEventListener('change', function (e) {
+      var id = e.target.getAttribute('data-task'); if (!id) return;
+      var plan = current(); if (e.target.checked) plan.done[id] = 1; else delete plan.done[id];
+      saveStore(); render();
+    });
+    $('ppLang').addEventListener('change', function () { render(); });
+    $('ppAiBtn').addEventListener('click', async function () {
+      var btn = this;
+      if (!(window.OpenAIInterview && OpenAIInterview.isConfigured() && OpenAIInterview.preparationPlan)) { Utils.showToast('AI is not available right now — the plan below is already tailored to your role.', 'info'); return; }
+      btn.disabled = true; var old = btn.innerHTML; btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Writing your plan…';
+      try {
+        var days = await OpenAIInterview.preparationPlan({ resume: resume, job: job, gaps: match.missing || [], weak: weak,
+          setup: { position: position, stream: stream, language: $('ppLang').value } });
+        store[key] = { days: days, done: {}, source: 'ai' }; saveStore(); render();
+        Utils.showToast('Your personalised plan is ready', 'success');
+      } catch (e) { console.warn(e); Utils.showToast('AI is busy — try again in a minute.', 'warning'); }
+      btn.disabled = false; btn.innerHTML = old;
+    });
+    render();
+
+    // Skill gap bars from match
+    var gaps = [];
+    (match.missing || []).forEach(function (s, i) { gaps.push({ name: s, pct: Math.max(15, 40 - i * 5) }); });
+    (match.partial || []).forEach(function (s, i) { gaps.push({ name: s, pct: 50 + i * 5 }); });
+    (match.matched || []).slice(0, 3).forEach(function (s, i) { gaps.push({ name: s, pct: 75 + i * 5 }); });
+    $('gapList').innerHTML = gaps.length ? gaps.slice(0, 6).map(function (g) {
+      var pct = Math.min(95, Math.max(10, g.pct));
+      return '<div class="skill-row"><span class="skill-name">' + esc(g.name) + '</span><div class="skill-bar-wrap"><div class="progress-app' + (pct >= 70 ? ' success' : '') + '"><div class="bar" style="width:' + pct + '%"></div></div></div><span class="skill-pct">' + pct + '%</span></div>';
+    }).join('') : '<p class="small text-muted mb-0">Add a <a href="../job/job-description.html">job description</a> to see your skill gaps.</p>';
+  })();
   </script>
   <script src="../../assets/js/auth-guard.js"></script>
   <script src="../../assets/js/global-loader.js"></script>

@@ -155,3 +155,48 @@ body.is-speaking .iv-avatar::after { animation: ivWave 1.6s ease-out .55s infini
 .iv-overlay p { font-size: 1.05rem; animation: ivBreath 1.8s ease-in-out infinite; }
 @keyframes ivBreath { 50% { opacity: .65; } }
 @media (prefers-reduced-motion: reduce) { .iv-msg, .iv-overlay p, .iv-help.explain i, body.iv-page::before { animation: none !important; } }
+
+/* ================= v6: real-interview stage ================= */
+.iv-stage { display: flex; gap: .9rem; align-items: center; margin: .75rem 1rem .25rem; padding: .9rem 1rem; border-radius: var(--radius-lg);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 12%, var(--surface)), color-mix(in srgb, var(--secondary) 10%, var(--surface)));
+  border: 1px solid color-mix(in srgb, var(--primary) 20%, var(--border)); box-shadow: var(--shadow-sm); }
+.iv-face { position: relative; flex: 0 0 auto; width: 64px; height: 64px; }
+.iv-face .orb { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 1.9rem;
+  background: radial-gradient(circle at 30% 25%, #5EEAD4, #0D9488 55%, #6D5DFC); box-shadow: var(--shadow-glow); position: relative; z-index: 1; }
+.iv-face::before, .iv-face::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 3px solid color-mix(in srgb, var(--primary) 55%, transparent); opacity: 0; }
+body[data-iv-state="speaking"] .iv-face::before { animation: ivWave 1.3s ease-out infinite; }
+body[data-iv-state="speaking"] .iv-face::after { animation: ivWave 1.3s ease-out .45s infinite; }
+body[data-iv-state="speaking"] .iv-face .orb { animation: ivTalk .35s ease-in-out infinite alternate; }
+body[data-iv-state="thinking"] .iv-face .orb { animation: ivBreath 1.4s ease-in-out infinite; }
+@keyframes ivTalk { to { transform: scale(1.06); } }
+.iv-face.big { width: 110px; height: 110px; margin: 0 auto 1rem; }
+.iv-face.big .orb { font-size: 3.2rem; }
+.iv-stage-text { min-width: 0; flex: 1; }
+.iv-who { font-size: .8rem; color: var(--text-muted); }
+.iv-who strong { color: var(--text); }
+.iv-state { display: inline-block; margin-left: .35rem; font-weight: 700; color: var(--primary); }
+.iv-state[data-kind="speaking"] { color: var(--secondary); }
+.iv-caption { margin: .25rem 0 0; font-size: 1.08rem; font-weight: 700; line-height: 1.45; color: var(--text); max-height: 6.6em; overflow-y: auto; }
+@media (max-width: 560px) { .iv-stage { margin: .5rem .6rem .1rem; padding: .7rem .8rem; } .iv-face { width: 50px; height: 50px; } .iv-caption { font-size: 1rem; } }
+.iv-voice-tip { margin: .3rem 1rem; padding: .6rem .8rem; border-radius: var(--radius-md); background: var(--info-bg); color: var(--info); font-size: .82rem; }
+.iv-listen { display: flex; align-items: center; gap: .7rem; padding: .55rem .7rem; margin-bottom: .5rem; border-radius: var(--radius-md);
+  background: linear-gradient(135deg, var(--accent-soft), var(--secondary-tint)); }
+.iv-listen-text { flex: 1; font-weight: 700; font-size: .88rem; color: var(--accent); }
+.iv-eq { display: inline-flex; gap: 3px; align-items: flex-end; height: 22px; }
+.iv-eq i { width: 4px; border-radius: 3px; background: var(--accent); animation: ivEq 0.9s ease-in-out infinite; }
+.iv-eq i:nth-child(2) { animation-delay: .15s; } .iv-eq i:nth-child(3) { animation-delay: .3s; } .iv-eq i:nth-child(4) { animation-delay: .45s; } .iv-eq i:nth-child(5) { animation-delay: .6s; }
+@keyframes ivEq { 0%, 100% { height: 5px; } 50% { height: 22px; } }
+.iv-done { border: 0; border-radius: var(--radius-full); padding: .55rem 1rem; font: inherit; font-weight: 800; color: #fff; background: var(--gradient-primary); box-shadow: var(--shadow-glow); white-space: nowrap; }
+.iv-gate { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: 1.25rem; background: rgb(10 16 28 / .55); backdrop-filter: blur(8px); }
+.iv-gate-card { width: 100%; max-width: 380px; text-align: center; background: var(--surface); border-radius: var(--radius-xl); padding: 1.8rem 1.4rem; box-shadow: var(--shadow-xl); animation: ivIn .5s var(--ease-spring) both; }
+.iv-gate-card h1 { font-size: 1.4rem; margin: 0 0 .3rem; }
+.iv-gate-card p { color: var(--text-muted); font-size: .9rem; margin: 0 0 1rem; }
+.iv-switch { display: inline-flex; align-items: center; gap: .5rem; font-weight: 600; font-size: .9rem; margin-bottom: 1rem; cursor: pointer; }
+.iv-switch input { width: 1.1rem; height: 1.1rem; accent-color: var(--primary); }
+.iv-start { width: 100%; border: 0; border-radius: var(--radius-md); padding: .95rem; font: inherit; font-size: 1.05rem; font-weight: 800; color: #fff; background: var(--gradient-primary); box-shadow: var(--shadow-glow); }
+.iv-start:active { transform: scale(.98); }
+@media (max-width: 560px) {
+  .iv-caption { font-size: .95rem; max-height: 4.4em; }
+  .iv-top .iv-end { font-size: .78rem; padding: .35rem .65rem; }
+}
+.iv-msg.sys .bub { white-space: pre-wrap; }

@@ -25,6 +25,9 @@ const APP_CONFIG = {
   // AI proxy (Supabase Edge Function in supabase/functions/ai-chat).
   // Deploy it, set the GROQ_API_KEY secret, and users need NO key of their own.
   aiProxyUrl: 'https://uajfitgssxwgbgaueeex.supabase.co/functions/v1/ai-chat',
+  // Optional natural interviewer voice in every Indian language (Google Cloud TTS).
+  // Deploy supabase/functions/tts, then set: 'https://uajfitgssxwgbgaueeex.supabase.co/functions/v1/tts'
+  ttsCloudUrl: '',
 
   // ------------------------------------------------------------------
   // AI PROVIDER CONFIG
