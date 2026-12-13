@@ -131,17 +131,12 @@
     var code = report.lang || (report.setup && report.setup.language) || 'en';
     report.lang = code;
     var answers = report.answers || [];
-    answers.forEach(function (a) {
-      if (a.evaluation == null || a.betterAnswer == null) {
-        var fb = InterviewScoring.offlineFeedback(a, code);
-        if (a.score != null) fb.score = a.score;
-        Object.keys(fb).forEach(function (k) { if (a[k] == null || a[k] === '') a[k] = fb[k]; });
-      }
-    });
+    answers.forEach(function (a) { InterviewScoring.repairFeedback(a, code); });
     var totals = InterviewScoring.aggregate(answers);
     if (!report.categories) report.categories = totals.categories;
     if (report.overallScore == null || isNaN(Number(report.overallScore))) report.overallScore = totals.overall;
-    if (!report.summary) Object.assign(report, InterviewScoring.offlineSummary(answers, totals, code));
+    if (!report.summary || InterviewScoring.wrongScript(report.summary, code)) Object.assign(report, InterviewScoring.offlineSummary(answers, totals, code));
+    ['strengths', 'improvements', 'nextSteps'].forEach(function (k) { report[k] = (report[k] || []).filter(function (x) { return !InterviewScoring.wrongScript(x, code); }); });
     if (!report.streamName && report.setup && report.setup.stream && window.Streams) report.streamName = Streams.get(report.setup.stream).name;
     if (cid) history.replaceState(null, '', '?cid=' + encodeURIComponent(cid));
     else if (report.cid) history.replaceState(null, '', '?cid=' + encodeURIComponent(report.cid));

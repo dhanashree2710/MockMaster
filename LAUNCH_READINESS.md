@@ -40,3 +40,14 @@
 * Dashboard skill readiness, preparation plan and job page now use the user's own field and scores (no more sample IT data).
 * Profile page saves name and mobile number to the account (it used to sign the user out).
 * Responsive check: no page scrolls sideways at 360 px, 768 px or 1280 px.
+
+
+## Update — 13 Dec 2026 (feedback: Marathi, Tahsildar, resume, plan, report)
+| Feedback | Fix |
+|---|---|
+| Marathi chosen but voice spoke English / bad pronunciation ("firsht") | New voice engine: never reads an Indian language with an English voice; Marathi uses a Hindi voice if no Marathi voice is installed; optional natural Google Cloud voice (`supabase/functions/tts`). Questions are written in pure Marathi — no English words like "role"/"first"; posts and terms in Devanagari (तहसीलदार). Setup shows whether the phone has the voice, with a **Test voice** button. |
+| Role "Tahsildar": no questions about it | New field **Government & Civil Services** (Tahsildar, Naib Tahsildar, Collector, Talathi, BDO, MPSC/UPSC posts…) with types Administration, Laws & powers, Governance; questions in Marathi, Hindi and English (7/12, mutation, RTI, Executive Magistrate powers, floods, farmer compensation…). The field now follows the post typed. AI must make 60% of questions about the post itself. |
+| Report suggested answers in English (Marathi/Hindi) | Every AI output is checked; anything in English is translated; anything still English is replaced by feedback in the chosen language. Same for questions, explanations, summary. |
+| Interview should feel real | Interviewer greets by name and post, acknowledges each answer, asks follow-up questions when an answer is vague, hands-free mode (mic opens after each question), explanations are spoken too. |
+| Resume not in proper format | Four designed ATS templates (Classic, Modern, Executive, Compact), same look in preview, PDF and Word. |
+| 7-day plan too thin | Each day: goal, time, 4–6 checkable tasks with progress saved, practice questions, tips; **Build with AI** creates a plan for the post in the chosen language. |

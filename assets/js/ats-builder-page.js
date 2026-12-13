@@ -107,7 +107,7 @@
     $('checks').innerHTML = ch.items.map(function (c) {
       return '<li class="' + (c.ok ? 'ok' : 'no') + '"><i class="bi ' + (c.ok ? 'bi-check-circle-fill' : 'bi-exclamation-circle-fill') + '"></i><div>' + esc(c.label) + (c.ok ? '' : '<small>' + esc(c.tip) + '</small>') + '</div></li>';
     }).join('');
-    document.querySelectorAll('.ats-seg button').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-tpl') === d.template); });
+    document.querySelectorAll('#tplGrid .tpl').forEach(function (b) { var on = b.getAttribute('data-tpl') === d.template; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); });
     clearTimeout(saveTimer); saveTimer = setTimeout(function () { A.save(d); }, 300);
   }
 
@@ -141,8 +141,16 @@
       Utils.showToast('Added "' + k + '" to Skills', 'success', 1600);
     }
   });
-  document.querySelectorAll('.ats-seg button').forEach(function (b) {
-    b.addEventListener('click', function () { d.template = b.getAttribute('data-tpl'); refresh(); });
+  if (!A.TEMPLATES[d.template]) d.template = 'modern';
+  $('tplGrid').innerHTML = Object.keys(A.TEMPLATES).map(function (id) {
+    var t = A.TEMPLATES[id];
+    return '<button type="button" class="tpl tpl-' + id + '" role="radio" data-tpl="' + id + '">' +
+      '<span class="thumb"><i class="n"></i><i class="l"></i><i class="h"></i><i class="l"></i><i class="l s"></i><i class="h"></i><i class="l"></i></span>' +
+      '<span class="nm">' + t.name + ' <em>Free</em></span><span class="ds">' + t.desc + '</span></button>';
+  }).join('');
+  $('tplGrid').addEventListener('click', function (e) {
+    var b = e.target.closest('.tpl'); if (!b) return;
+    d.template = b.getAttribute('data-tpl'); refresh();
   });
   document.querySelectorAll('.ats-tabs button').forEach(function (b) {
     b.addEventListener('click', function () {

@@ -485,6 +485,65 @@
       }
     },
     {
+      id: 'government', name: 'Government & Civil Services', icon: 'bi-bank2',
+      signals: [[R('(tah?sildar|tehsildar|naib tahsildar|deputy collector|district collector|collector|\\bsdm\\b|\\bsdo\\b|\\bbdo\\b|block development officer|talathi|patwari|gram ?sevak|revenue officer|mamlatdar|circle officer)'), 8],
+        [R('(\\bmpsc\\b|\\bupsc\\b|\\bias\\b|\\bips\\b|civil services|public administration|rajyaseva|state service|government officer|govt\\.? officer|police sub.?inspector|\\bpsi\\b|\\bsti\\b|section officer|\\bssc cgl\\b|gazetted)'), 6],
+        [R('(तहसीलदार|तहसिलदार|नायब तहसीलदार|जिल्हाधिकारी|उपजिल्हाधिकारी|तलाठी|पटवारी|ग्रामसेवक|गटविकास अधिकारी|कलेक्टर|राज्यसेवा|लोकसेवा)'), 8]],
+      skills: ['Revenue Administration', 'Land Records', 'Disaster Management', 'Public Administration', 'RTI Act', 'Law and Order', 'Scheme Implementation',
+        'Public Grievance Redressal', 'E-Governance', 'Election Duties', 'Indian Constitution', 'Maharashtra Land Revenue Code', 'Drafting', 'Team Management'],
+      types: [
+        { id: 'admin', label: 'Administration & duties', cats: ['admin'] },
+        { id: 'law', label: 'Laws, rules & powers', cats: ['law'] },
+        { id: 'current', label: 'Governance & current affairs', cats: ['current'] }
+      ],
+      bank: {
+        admin: [
+          { en: 'What are the main duties of a Tahsildar in a taluka, and which of them do you think is the most important?',
+            hi: 'एक तहसील में तहसीलदार के मुख्य कर्तव्य क्या हैं, और आपके अनुसार इनमें सबसे महत्वपूर्ण कौन सा है?',
+            mr: 'तालुक्यात तहसीलदाराची मुख्य कर्तव्ये कोणती आहेत, आणि त्यापैकी सर्वात महत्त्वाचे कोणते असे तुम्हाला वाटते?' },
+          { en: 'How are land records such as the 7/12 extract maintained, and how would you settle a dispute over a mutation entry?',
+            hi: 'खसरा-खतौनी जैसे भूमि अभिलेख कैसे रखे जाते हैं, और नामांतरण (म्यूटेशन) से जुड़े विवाद को आप कैसे सुलझाएँगे?',
+            mr: 'सातबारा उताऱ्यासारखे जमिनीचे अभिलेख कसे ठेवले जातात, आणि फेरफार नोंदीवरील वाद तुम्ही कसा सोडवाल?' },
+          { en: 'How would you make sure a government welfare scheme reaches the right beneficiaries in your taluka?',
+            hi: 'आप कैसे सुनिश्चित करेंगे कि किसी सरकारी कल्याण योजना का लाभ आपकी तहसील में सही लाभार्थियों तक पहुँचे?',
+            mr: 'एखाद्या शासकीय कल्याणकारी योजनेचा लाभ तुमच्या तालुक्यातील योग्य लाभार्थ्यांपर्यंत पोहोचेल याची खात्री तुम्ही कशी कराल?' },
+          { en: 'What is the role of the revenue department in disaster management, for example during floods?',
+            hi: 'आपदा प्रबंधन में, उदाहरण के लिए बाढ़ के समय, राजस्व विभाग की क्या भूमिका होती है?',
+            mr: 'आपत्ती व्यवस्थापनात, उदाहरणार्थ पुराच्या वेळी, महसूल विभागाची भूमिका काय असते?' }
+        ],
+        law: [
+          { en: 'What is the Right to Information Act, and how would you handle an RTI application received by your office?',
+            hi: 'सूचना का अधिकार अधिनियम क्या है, और आपके कार्यालय में आए आरटीआई आवेदन को आप कैसे निपटाएँगे?',
+            mr: 'माहितीचा अधिकार कायदा काय आहे, आणि तुमच्या कार्यालयात आलेला माहिती अधिकार अर्ज तुम्ही कसा हाताळाल?' },
+          { en: 'As an Executive Magistrate, what powers do you have to maintain law and order, and when would you use them?',
+            hi: 'कार्यकारी दंडाधिकारी के रूप में कानून-व्यवस्था बनाए रखने के लिए आपके पास कौन से अधिकार होते हैं, और आप उनका उपयोग कब करेंगे?',
+            mr: 'कार्यकारी दंडाधिकारी म्हणून कायदा व सुव्यवस्था राखण्यासाठी तुमच्याकडे कोणते अधिकार असतात, आणि ते तुम्ही कधी वापराल?' },
+          { en: 'Illegal sand mining is reported in a river in your area. What action will you take under the law?',
+            hi: 'आपके क्षेत्र की एक नदी में अवैध रेत खनन की शिकायत आई है। कानून के तहत आप क्या कार्रवाई करेंगे?',
+            mr: 'तुमच्या भागातील नदीत अवैध वाळू उपसा होत असल्याची तक्रार आली आहे. कायद्यानुसार तुम्ही कोणती कारवाई कराल?' }
+        ],
+        current: [
+          { en: 'Which recent government scheme has helped rural people the most, in your opinion, and why?',
+            hi: 'आपकी राय में हाल की किस सरकारी योजना ने ग्रामीण लोगों की सबसे अधिक मदद की है, और क्यों?',
+            mr: 'तुमच्या मते अलीकडच्या कोणत्या शासकीय योजनेमुळे ग्रामीण लोकांना सर्वाधिक मदत झाली आहे, आणि का?' },
+          { en: 'How can online services and e-governance reduce delays and corruption in a tahsil office?',
+            hi: 'ऑनलाइन सेवाएँ और ई-गवर्नेंस तहसील कार्यालय में देरी और भ्रष्टाचार को कैसे कम कर सकते हैं?',
+            mr: 'ऑनलाइन सेवा आणि ई-प्रशासनामुळे तहसील कार्यालयातील विलंब आणि भ्रष्टाचार कसा कमी होऊ शकतो?' }
+        ],
+        scenario: [
+          { en: 'A farmer comes to your office angry because his crop-loss compensation has not arrived. What will you do?',
+            hi: 'एक किसान गुस्से में आपके कार्यालय आता है क्योंकि उसे फसल नुकसान का मुआवज़ा नहीं मिला है। आप क्या करेंगे?',
+            mr: 'पीक नुकसानीची भरपाई न मिळाल्यामुळे एक शेतकरी रागाने तुमच्या कार्यालयात येतो. तुम्ही काय कराल?' },
+          { en: 'A local leader pressures you to issue a certificate that does not meet the rules. How will you respond?',
+            hi: 'एक स्थानीय नेता आप पर नियमों के विरुद्ध प्रमाणपत्र जारी करने का दबाव डालता है। आप कैसे जवाब देंगे?',
+            mr: 'एक स्थानिक नेता नियमांत न बसणारा दाखला देण्यासाठी तुमच्यावर दबाव आणतो. तुम्ही कसा प्रतिसाद द्याल?' },
+          { en: 'Heavy rain is forecast and villages near the river may flood. What will you do in the next 24 hours?',
+            hi: 'भारी बारिश का पूर्वानुमान है और नदी किनारे के गाँवों में बाढ़ आ सकती है। अगले 24 घंटों में आप क्या करेंगे?',
+            mr: 'मुसळधार पावसाचा इशारा आहे आणि नदीकाठच्या गावांना पुराचा धोका आहे. पुढील २४ तासांत तुम्ही काय कराल?' }
+        ]
+      }
+    },
+    {
       id: 'general', name: 'Other / General', icon: 'bi-stars',
       signals: [],
       skills: ['Communication', 'Teamwork', 'Problem Solving', 'Time Management', 'MS Office', 'Excel', 'Leadership', 'Customer Handling'],
@@ -581,13 +640,19 @@
   }
 
   /** Bank questions for a stream + interview type */
-  function bankFor(streamId, typeId) {
+  /** Bank questions for a stream + type. Entries are English strings or {en, hi, mr, …}. */
+  function bankFor(streamId, typeId, lang) {
     var s = get(streamId);
     var t = typeById(streamId, typeId);
     var out = [];
+    lang = lang || 'en';
     var cats = t.cats.indexOf('*') >= 0 ? Object.keys(s.bank) : t.cats;
     cats.forEach(function (c) {
-      (s.bank[c] || []).forEach(function (q) { out.push({ question: q, cat: c, type: c === 'scenario' ? 'scenario' : 'technical' }); });
+      (s.bank[c] || []).forEach(function (q) {
+        var text = typeof q === 'string' ? (lang === 'en' ? q : null) : (q[lang] || null);
+        if (!text) return;                                  // not available in this language
+        out.push({ question: text, en: typeof q === 'string' ? q : q.en, cat: c, lang: lang, type: c === 'scenario' ? 'scenario' : 'technical' });
+      });
     });
     return out;
   }

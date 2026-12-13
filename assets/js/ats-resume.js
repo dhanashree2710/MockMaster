@@ -8,6 +8,15 @@
 
   var KEY = 'mm_ats_resume';
 
+  /** Four ATS-safe designs: single column, real text, standard headings */
+  var TEMPLATES = {
+    classic:   { name: 'Classic',   desc: 'Traditional, serif — government, law, teaching', font: 'times',     accent: [25, 25, 25],   hex: '1A1A1A', band: false, size: 1.0 },
+    modern:    { name: 'Modern',    desc: 'Clean with a teal accent — most jobs',            font: 'helvetica', accent: [13, 148, 136], hex: '0D9488', band: false, size: 1.0 },
+    executive: { name: 'Executive', desc: 'Navy name band — senior and corporate roles',    font: 'helvetica', accent: [30, 58, 95],   hex: '1E3A5F', band: true,  size: 1.0 },
+    compact:   { name: 'Compact',   desc: 'Fits more on one page — freshers, long lists',     font: 'helvetica', accent: [70, 70, 70],   hex: '464646', band: false, size: 0.92 }
+  };
+  function tpl(d) { return TEMPLATES[d && d.template] || TEMPLATES.modern; }
+
   // ------------------------------------------------------------------ model
   function blank() {
     return {
@@ -221,38 +230,80 @@
         s.onload = res; s.onerror = function () { rej(new Error('Could not load the PDF library')); }; document.head.appendChild(s);
       });
     }
+    var T = tpl(d), k = T.size, F = T.font;
     var doc = new global.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
-    var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), M = 48, y = M;
-    var accent = d.template === 'modern' ? [13, 148, 136] : [20, 20, 20];
+    var W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+    var M = T.size < 1 ? 40 : 50, y = M;
+    var ink = [28, 28, 28], soft = [85, 85, 85];
     function need(h) { if (y + h > H - M) { doc.addPage(); y = M; } }
-    function text(str, size, style, color, indent) {
-      doc.setFont('helvetica', style || 'normal'); doc.setFontSize(size); doc.setTextColor.apply(doc, color || [25, 25, 25]);
+    function text(str, size, style, color, indent, lh) {
+      size *= k;
+      doc.setFont(F, style || 'normal'); doc.setFontSize(size); doc.setTextColor.apply(doc, color || ink);
       var x = M + (indent || 0);
-      doc.splitTextToSize(asciiSafe(str), W - M - x).forEach(function (ln) { need(size * 1.35); doc.text(ln, x, y + size); y += size * 1.35; });
+      doc.splitTextToSize(asciiSafe(str), W - M - x).forEach(function (ln) { need(size * (lh || 1.38)); doc.text(ln, x, y + size); y += size * (lh || 1.38); });
     }
-    blocks(d).forEach(function (b) {
+    var bl = blocks(d);
+    // ---- header
+    var head = bl.filter(function (b) { return b.t === 'name' || b.t === 'title' || b.t === 'contact'; });
+    var rest = bl.filter(function (b) { return head.indexOf(b) < 0; });
+    if (T.band) {
+      var bandH = 92 * k;
+      doc.setFillColor.apply(doc, T.accent); doc.rect(0, 0, W, bandH, 'F');
+      y = 26;
+      head.forEach(function (b) {
+        if (b.t === 'name') text(b.text, 22, 'bold', [255, 255, 255], 0, 1.2);
+        if (b.t === 'title') text(b.text, 11.5, 'normal', [220, 230, 240], 0, 1.3);
+        if (b.t === 'contact') text(b.text.replace(/ \| /g, '   •   '), 9.5, 'normal', [230, 236, 244], 0, 1.3);
+      });
+      y = bandH + 10;
+    } else {
+      var centered = d.template === 'classic';
+      head.forEach(function (b) {
+        var size = b.t === 'name' ? 22 : b.t === 'title' ? 11.5 : 9.5;
+        var style = b.t === 'name' ? 'bold' : b.t === 'title' ? 'bold' : 'normal';
+        var col = b.t === 'name' ? T.accent : soft;
+        var str = b.t === 'contact' ? b.text.replace(/ \| /g, '  •  ') : b.text;
+        size *= k;
+        doc.setFont(F, style); doc.setFontSize(size); doc.setTextColor.apply(doc, col);
+        doc.splitTextToSize(asciiSafe(str), W - 2 * M).forEach(function (ln) {
+          need(size * 1.3);
+          if (centered) doc.text(ln, W / 2, y + size, { align: 'center' }); else doc.text(ln, M, y + size);
+          y += size * 1.3;
+        });
+      });
+      y += 4;
+      if (d.template === 'modern') { doc.setFillColor.apply(doc, T.accent); doc.rect(M, y, 46, 3, 'F'); y += 8; }
+    }
+    // ---- body
+    rest.forEach(function (b) {
       switch (b.t) {
-        case 'name': text(b.text, 20, 'bold', accent); y += 2; break;
-        case 'title': text(b.text, 11.5, 'bold', [60, 60, 60]); break;
-        case 'contact': text(b.text, 9.5, 'normal', [70, 70, 70]); y += 4; break;
         case 'h':
-          need(30); y += 8; doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.setTextColor.apply(doc, accent);
-          doc.text(b.text, M, y + 11); y += 15; doc.setDrawColor.apply(doc, accent); doc.setLineWidth(0.8); doc.line(M, y, W - M, y); y += 6; break;
+          need(34 * k); y += 9 * k;
+          doc.setFont(F, 'bold'); doc.setFontSize(11 * k); doc.setTextColor.apply(doc, T.accent);
+          if (d.template === 'modern') { doc.setFillColor.apply(doc, T.accent); doc.rect(M, y + 2, 3, 11 * k, 'F'); doc.text(b.text, M + 9, y + 11 * k); }
+          else doc.text(b.text, M, y + 11 * k);
+          y += 15 * k;
+          doc.setDrawColor.apply(doc, d.template === 'modern' ? [200, 225, 222] : T.accent);
+          doc.setLineWidth(d.template === 'classic' ? 0.9 : 0.6); doc.line(M, y, W - M, y); y += 6 * k; break;
         case 'p': text(b.text, 10, 'normal'); break;
         case 'row':
-          need(16); doc.setFont('helvetica', 'bold'); doc.setFontSize(10.5); doc.setTextColor(20, 20, 20);
-          var right = asciiSafe(b.right || ''), rw = right ? doc.getTextWidth(right) + 10 : 0;
+          need(16 * k); doc.setFont(F, 'bold'); doc.setFontSize(10.5 * k); doc.setTextColor.apply(doc, ink);
+          var right = asciiSafe(b.right || ''), rw = right ? doc.getTextWidth(right) + 12 : 0;
           var left = doc.splitTextToSize(asciiSafe(b.left || ''), W - 2 * M - rw);
-          doc.text(left[0] || '', M, y + 10.5);
-          if (right) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.text(right, W - M, y + 10.5, { align: 'right' }); }
-          y += 14; if (left.length > 1) text(left.slice(1).join(' '), 10.5, 'bold'); break;
-        case 'sub': text(b.text, 9.5, 'italic', [80, 80, 80]); break;
+          doc.text(left[0] || '', M, y + 10.5 * k);
+          if (right) { doc.setFont(F, 'normal'); doc.setFontSize(9.5 * k); doc.setTextColor.apply(doc, soft); doc.text(right, W - M, y + 10.5 * k, { align: 'right' }); }
+          y += 14 * k; if (left.length > 1) text(left.slice(1).join(' '), 10.5, 'bold'); break;
+        case 'sub': text(b.text, 9.5, 'italic', soft); break;
         case 'li':
-          doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(25, 25, 25);
+          doc.setFont(F, 'normal'); doc.setFontSize(10 * k); doc.setTextColor.apply(doc, ink);
           var ls = doc.splitTextToSize(asciiSafe(b.text), W - 2 * M - 14);
-          ls.forEach(function (ln, i) { need(13.5); if (i === 0) doc.text('•', M + 2, y + 10); doc.text(ln, M + 14, y + 10); y += 13.5; });
+          ls.forEach(function (ln, i) {
+            need(13.5 * k);
+            if (i === 0) { doc.setTextColor.apply(doc, T.accent); doc.text('•', M + 3, y + 10 * k); doc.setTextColor.apply(doc, ink); }
+            doc.text(ln, M + 14, y + 10 * k); y += 13.5 * k;
+          });
           break;
-        case 'gap': y += 4; break;
+        case 'gap': y += 4 * k; break;
       }
     });
     doc.setProperties({ title: (d.contact.name || 'Resume') + ' - Resume', author: d.contact.name || '', creator: 'MockMaster' });
@@ -286,7 +337,8 @@
   function x(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function run(text, o) {
     o = o || {};
-    var rp = '<w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/>' + (o.b ? '<w:b/>' : '') + (o.i ? '<w:i/>' : '') +
+    var f = o.font || 'Calibri';
+    var rp = '<w:rPr><w:rFonts w:ascii="' + f + '" w:hAnsi="' + f + '" w:cs="' + f + '"/>' + (o.b ? '<w:b/>' : '') + (o.i ? '<w:i/>' : '') +
       (o.color ? '<w:color w:val="' + o.color + '"/>' : '') + '<w:sz w:val="' + (o.sz || 21) + '"/></w:rPr>';
     return '<w:r>' + rp + '<w:t xml:space="preserve">' + x(text) + '</w:t></w:r>';
   }
@@ -298,17 +350,18 @@
     return '<w:p>' + pp + inner + '</w:p>';
   }
   function toDOCX(d) {
-    var accent = d.template === 'modern' ? '0D9488' : '1A1A1A', body = [];
+    var T = tpl(d), accent = T.hex, body = [], font = T.font === 'times' ? 'Times New Roman' : 'Calibri';
+    function R(t2, o) { o = o || {}; o.font = o.font || font; return run(t2, o); }
     blocks(d).forEach(function (b) {
       switch (b.t) {
-        case 'name': body.push(para(run(b.text, { b: 1, sz: 36, color: accent }), { after: 20 })); break;
-        case 'title': body.push(para(run(b.text, { b: 1, sz: 23, color: '444444' }), { after: 20 })); break;
-        case 'contact': body.push(para(run(b.text, { sz: 19, color: '444444' }), { after: 80 })); break;
-        case 'h': body.push(para(run(b.text, { b: 1, sz: 22, color: accent }), { before: 160, after: 60, border: accent })); break;
-        case 'p': body.push(para(run(b.text), { after: 60 })); break;
-        case 'row': body.push(para(run(b.left, { b: 1 }) + (b.right ? '<w:r><w:tab/></w:r>' + run(b.right, { sz: 19 }) : ''), { tab: 1, after: 0, before: 40 })); break;
-        case 'sub': body.push(para(run(b.text, { i: 1, sz: 19, color: '555555' }), { after: 20 })); break;
-        case 'li': body.push(para(run('•\t' + b.text), { ind: 1, after: 20 })); break;
+        case 'name': body.push(para(R(b.text, { b: 1, sz: 40, color: accent, font: font }), { after: 20 })); break;
+        case 'title': body.push(para(R(b.text, { b: 1, sz: 23, color: '444444' }), { after: 20 })); break;
+        case 'contact': body.push(para(R(b.text, { sz: 19, color: '444444' }), { after: 80 })); break;
+        case 'h': body.push(para(R(b.text, { b: 1, sz: 22, color: accent }), { before: 160, after: 60, border: accent })); break;
+        case 'p': body.push(para(R(b.text), { after: 60 })); break;
+        case 'row': body.push(para(R(b.left, { b: 1 }) + (b.right ? '<w:r><w:tab/></w:r>' + R(b.right, { sz: 19 }) : ''), { tab: 1, after: 0, before: 40 })); break;
+        case 'sub': body.push(para(R(b.text, { i: 1, sz: 19, color: '555555' }), { after: 20 })); break;
+        case 'li': body.push(para(R('•\t' + b.text), { ind: 1, after: 20 })); break;
         case 'gap': body.push(para('', { after: 40 })); break;
       }
     });
@@ -336,6 +389,6 @@
   global.ATSResume = {
     blank: blank, fromParsed: fromParsed, load: load, save: save, lines: lines,
     keywordMatch: keywordMatch, checks: checks, polishBullet: polishBullet,
-    renderHTML: renderHTML, toPDF: toPDF, toDOCX: toDOCX, plainText: plainText
+    TEMPLATES: TEMPLATES, renderHTML: renderHTML, toPDF: toPDF, toDOCX: toDOCX, plainText: plainText
   };
 })(typeof window !== 'undefined' ? window : globalThis);

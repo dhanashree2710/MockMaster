@@ -1,0 +1,35 @@
+/* 7-day preparation plan */
+.plan-top .card-body { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+.plan-ring { position: relative; width: 72px; height: 72px; flex: 0 0 auto; }
+.plan-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+.plan-ring circle { fill: none; stroke-width: 7; }
+.plan-ring .trk { stroke: var(--surface-sunken); }
+.plan-ring .val { stroke: var(--primary); stroke-linecap: round; transition: stroke-dashoffset .8s var(--ease-out); }
+.plan-ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: .95rem; }
+.plan-meta { flex: 1 1 200px; min-width: 0; }
+.plan-role { font-weight: 800; font-size: 1.15rem; }
+.plan-actions { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; }
+.plan-actions select { width: auto; min-width: 120px; padding-top: .45rem; padding-bottom: .45rem; }
+.plan-days { display: flex; flex-direction: column; gap: .7rem; }
+.plan-day { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; transition: border-color var(--transition), box-shadow var(--transition); }
+.plan-day[open] { border-color: color-mix(in srgb, var(--primary) 40%, var(--border)); box-shadow: var(--shadow); }
+.plan-day > summary { list-style: none; display: flex; gap: .8rem; align-items: center; padding: .9rem 1rem; cursor: pointer; }
+.plan-day > summary::-webkit-details-marker { display: none; }
+.pd-num { width: 40px; height: 40px; border-radius: 12px; flex: 0 0 auto; display: grid; place-items: center; font-weight: 800; color: #fff; background: var(--gradient-primary); }
+.plan-day.done .pd-num { background: var(--success); }
+.pd-head { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pd-head small { color: var(--text-muted); font-size: .82rem; line-height: 1.35; margin-top: .1rem; }
+.pd-meta { font-size: .74rem; color: var(--text-muted); text-align: right; white-space: nowrap; font-weight: 600; }
+.pd-body { padding: 0 1rem 1rem 1rem; }
+.pd-label { font-size: .74rem; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); margin: .6rem 0 .35rem; }
+.pd-tasks { list-style: none; padding: 0; margin: 0; }
+.pd-tasks li { border-bottom: 1px dashed var(--border); }
+.pd-tasks label { display: flex; gap: .6rem; align-items: flex-start; padding: .55rem 0; cursor: pointer; font-size: .93rem; line-height: 1.45; }
+.pd-tasks input { width: 1.15rem; height: 1.15rem; margin-top: .15rem; accent-color: var(--primary); flex: 0 0 auto; }
+.pd-tasks input:checked + span { text-decoration: line-through; color: var(--text-subtle); }
+.pd-qs { margin: 0; padding-left: 1.2rem; font-size: .92rem; line-height: 1.5; }
+.pd-qs li { margin-bottom: .3rem; }
+.pd-tips { display: flex; flex-direction: column; gap: .35rem; margin-top: .7rem; }
+.pd-tips span { background: var(--accent-soft); border-radius: var(--radius-sm); padding: .45rem .65rem; font-size: .85rem; }
+.pd-tips i { color: var(--accent); }
+@media (max-width: 480px) { .pd-meta { display: none; } .plan-actions { width: 100%; } .plan-actions > * { flex: 1; } }

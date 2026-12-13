@@ -241,3 +241,10 @@ a.designer-name:hover, a.designer-name:focus-visible { color: var(--secondary); 
   color: var(--accent); font-weight: 700; text-decoration: none; transition: color var(--transition);
 }
 .site-footer a.designer-name:hover, a.designer-name:focus-visible { color: var(--secondary); text-decoration: underline; text-underline-offset: 3px; }
+
+/* Interview setup: voice check strip */
+.voice-check { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; padding: .75rem .9rem; border-radius: var(--radius-md); background: var(--surface-sunken); font-size: .88rem; }
+.voice-check > i { font-size: 1.2rem; color: var(--primary); }
+.voice-check.ok { background: var(--success-bg); } .voice-check.ok > i { color: var(--success); }
+.voice-check.warn { background: var(--warning-bg); } .voice-check.warn > i { color: var(--warning); }
+.voice-check span { flex: 1 1 200px; }

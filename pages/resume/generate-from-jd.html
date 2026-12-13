@@ -45,10 +45,6 @@
           <div class="ats-pill" id="kwPill"><b id="kwScore">–</b><span>Job match</span></div>
         </div>
         <div class="ats-actions">
-          <div class="ats-seg" role="group" aria-label="Template">
-            <button type="button" data-tpl="classic" class="on">Classic</button>
-            <button type="button" data-tpl="modern">Modern</button>
-          </div>
           <button class="btn-outline-app btn-sm" id="aiBtn" type="button"><i class="bi bi-stars"></i> Improve with AI</button>
           <button class="btn-primary-app btn-sm" id="pdfBtn" type="button"><i class="bi bi-file-earmark-pdf"></i> PDF</button>
           <button class="btn-outline-app btn-sm" id="docxBtn" type="button"><i class="bi bi-file-earmark-word"></i> Word</button>
@@ -66,6 +62,7 @@
         <div class="ats-col-edit" id="editor"></div>
 
         <div class="ats-col-preview">
+          <div class="tpl-grid" id="tplGrid" role="radiogroup" aria-label="Resume template"></div>
           <div class="ats-paper" id="atsPreview" aria-label="Resume preview"></div>
           <p class="ats-hint text-center mt-2">Preview of the PDF / Word file. Fonts: Calibri / Helvetica — safe for every ATS.</p>
         </div>
