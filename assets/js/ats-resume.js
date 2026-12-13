@@ -8,6 +8,15 @@
 
   var KEY = 'mm_ats_resume';
 
+  /** Four ATS-safe designs: single column, real text, standard headings */
+  var TEMPLATES = {
+    classic:   { name: 'Classic',   desc: 'Traditional, serif — government, law, teaching', font: 'times',     accent: [25, 25, 25],   hex: '1A1A1A', band: false, size: 1.0 },
+    modern:    { name: 'Modern',    desc: 'Clean with a teal accent — most jobs',            font: 'helvetica', accent: [13, 148, 136], hex: '0D9488', band: false, size: 1.0 },
+    executive: { name: 'Executive', desc: 'Navy name band — senior and corporate roles',    font: 'helvetica', accent: [30, 58, 95],   hex: '1E3A5F', band: true,  size: 1.0 },
+    compact:   { name: 'Compact',   desc: 'Fits more on one page — freshers, long lists',     font: 'helvetica', accent: [70, 70, 70],   hex: '464646', band: false, size: 0.92 }
+  };
+  function tpl(d) { return TEMPLATES[d && d.template] || TEMPLATES.modern; }
+
   // ------------------------------------------------------------------ model
   function blank() {
     return {

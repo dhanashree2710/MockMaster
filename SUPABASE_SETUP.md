@@ -79,3 +79,17 @@ supabase secrets set ALLOWED_ORIGIN=https://YOUR-HOST      # your real domain
 ## Password reset (email + new password)
 
 Run `supabase/schema.sql` in the SQL Editor. Details and security notes: `PASSWORD_RESET_GUIDE.md`.
+
+
+## 4. Interviewer voice in Marathi / Hindi / Tamil … (recommended)
+Phones often have no Marathi or Tamil voice, or read native text badly. For a natural voice on every phone:
+1. Google Cloud console → create/select a project → enable **Cloud Text-to-Speech API** → Credentials → **Create API key** → restrict it to that API.
+2. `supabase secrets set GOOGLE_TTS_API_KEY=your_key`
+3. `supabase functions deploy tts`
+Without it, the app uses the phone's voice (Marathi falls back to a Hindi voice; never an English voice).
+Users can also install voices on Android: Settings → Text-to-speech → Google → Install voice data.
+
+## 5. AI quality for Indian languages
+* Redeploy after updating: `supabase functions deploy ai-chat`
+* `AI_MODEL` decides question quality in Marathi/Tamil/Telugu. If questions read unnaturally, set it to the strongest multilingual model your provider offers (`supabase secrets set AI_MODEL=...`) and test one Marathi and one Tamil interview.
+* Limits per user: `AI_MAX_PER_HOUR` (default 80), `AI_MAX_PER_DAY` (300). One interview with follow-up questions uses about 10–15 calls.

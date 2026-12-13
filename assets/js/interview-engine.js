@@ -105,9 +105,10 @@
     head = head.concat(roleQs.slice(0, 2));
 
     var bank = [];
-    if (outLang === 'en' && global.Streams) {
-      bank = shuffle(Streams.bankFor(streamId, typeId)).map(function (b) {
-        return { question: b.question, type: b.type, level: 'intermediate', basedOn: stream.name, explain: T.generic_explain, lang: 'en', source: 'offline' };
+    if (global.Streams) {
+      // Field questions in the interview language (English bank, plus Hindi/Marathi where translated)
+      bank = shuffle(Streams.bankFor(streamId, typeId, outLang)).map(function (b) {
+        return { question: b.question, type: b.type, level: 'intermediate', basedOn: role, explain: T.generic_explain, lang: outLang, source: 'offline' };
       });
     }
 
@@ -132,12 +133,12 @@
         tech.push(make('project', { project: p.name }, { type: 'project', level: 'intermediate', basedOn: p.name }));
       });
       // Field knowledge from the bank (English) — about a third of the interview
-      var bankBudget = outLang === 'en' ? Math.max(2, Math.round(num * 0.35)) : 0;
+      var bankBudget = bank.length ? Math.max(2, Math.round(num * 0.4)) : 0;
       var bankTech = bank.filter(function (b) { return b.type !== 'scenario'; });
       bankTech.slice(0, bankBudget).forEach(function (b) { tech.push(b); });
       // Skill questions, rotating three angles
       var angles = ['skill_a', 'skill_b', 'skill_c'];
-      var skillBudget = Math.max(2, Math.round(num * (outLang === 'en' ? 0.25 : 0.4)));
+      var skillBudget = Math.max(2, Math.round(num * (bank.length ? 0.2 : 0.4)));
       overlap.concat(restResume).slice(0, skillBudget).forEach(function (sk, i) {
         tech.push(make(angles[i % 3], { skill: sk }, { type: 'technical', level: i < 2 ? 'basic' : 'intermediate', basedOn: sk }));
       });

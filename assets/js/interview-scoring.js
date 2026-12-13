@@ -164,12 +164,32 @@
     return { score: Math.max(10, Math.min(92, score)), relevance: relevance, depth: depth, clarity: clarity };
   }
 
+  var NON_LATIN = /^(hi|mr|gu|bn|ta|te|kn|ml|pa|or|ur|as|ar|ja|zh)$/;
+  function wrongScript(text, code) {
+    if (!NON_LATIN.test(code || '')) return false;
+    var t = String(text || '').replace(/\[[^\]]*\]/g, '');
+    var latin = (t.match(/[A-Za-z]/g) || []).length;
+    var other = (t.match(/[^\u0000-\u024F\s\d.,!?;:'"()\-–—\/%]/g) || []).length;
+    return latin >= 6 && latin > other;
+  }
+  /** Fill missing or wrong-language feedback with the offline version (always in the right language) */
+  function repairFeedback(a, code) {
+    var fb = offlineFeedback(a, code);
+    ['evaluation', 'betterAnswer', 'improvement'].forEach(function (k) {
+      if (!a[k] || wrongScript(a[k], code)) a[k] = fb[k];
+    });
+    a.strengths = (a.strengths || []).filter(function (x) { return !wrongScript(x, code); });
+    if (a.score == null) a.score = fb.score;
+    return a;
+  }
+
   function band(score) { return score < 30 ? 'b0' : score < 50 ? 'b1' : score < 70 ? 'b2' : score < 85 ? 'b3' : 'b4'; }
 
   function offlineFeedback(a, code) {
     var q = quickScore(a);
-    var suggested = a.idealAnswer && a.idealAnswer.length > 30 ? a.idealAnswer
-      : (a.explain ? tx(code, 'covers') + ' ' + a.explain : '');
+    var ideal = a.idealAnswer && a.idealAnswer.length > 30 && !wrongScript(a.idealAnswer, code) ? a.idealAnswer : '';
+    var expl = a.explain && !wrongScript(a.explain, code) ? a.explain : '';
+    var suggested = ideal || (expl ? tx(code, 'covers') + ' ' + expl : tx(code, 'i_structure'));
     return {
       score: q.score, relevance: q.relevance, depth: q.depth, clarity: q.clarity,
       evaluation: a.skipped ? tx(code, 'skipped') : tx(code, band(q.score)),
@@ -222,5 +242,5 @@
     };
   }
 
-  global.InterviewScoring = { quickScore: quickScore, offlineFeedback: offlineFeedback, aggregate: aggregate, offlineSummary: offlineSummary, band: band };
+  global.InterviewScoring = { wrongScript: wrongScript, repairFeedback: repairFeedback, quickScore: quickScore, offlineFeedback: offlineFeedback, aggregate: aggregate, offlineSummary: offlineSummary, band: band };
 })(typeof window !== 'undefined' ? window : globalThis);

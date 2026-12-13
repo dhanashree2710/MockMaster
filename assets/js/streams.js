@@ -606,13 +606,19 @@
   }
 
   /** Bank questions for a stream + interview type */
-  function bankFor(streamId, typeId) {
+  /** Bank questions for a stream + type. Entries are English strings or {en, hi, mr, …}. */
+  function bankFor(streamId, typeId, lang) {
     var s = get(streamId);
     var t = typeById(streamId, typeId);
     var out = [];
+    lang = lang || 'en';
     var cats = t.cats.indexOf('*') >= 0 ? Object.keys(s.bank) : t.cats;
     cats.forEach(function (c) {
-      (s.bank[c] || []).forEach(function (q) { out.push({ question: q, cat: c, type: c === 'scenario' ? 'scenario' : 'technical' }); });
+      (s.bank[c] || []).forEach(function (q) {
+        var text = typeof q === 'string' ? (lang === 'en' ? q : null) : (q[lang] || null);
+        if (!text) return;                                  // not available in this language
+        out.push({ question: text, en: typeof q === 'string' ? q : q.en, cat: c, lang: lang, type: c === 'scenario' ? 'scenario' : 'technical' });
+      });
     });
     return out;
   }

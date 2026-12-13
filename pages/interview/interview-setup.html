@@ -58,7 +58,7 @@
 
           <div class="mb-3">
             <label class="form-label-app" for="position">Target position</label>
-            <input type="text" class="form-control form-control-app" id="position" placeholder="e.g. Physiotherapist, Site Engineer, Accounts Executive" autocomplete="off">
+            <input type="text" class="form-control form-control-app" id="position" placeholder="e.g. Tahsildar, Physiotherapist, Site Engineer, Accountant" autocomplete="off">
           </div>
 
           <div class="mb-3">
@@ -108,9 +108,23 @@
             </div>
           </div>
 
+          <div class="voice-check mb-3" id="voiceCheck" aria-live="polite">
+            <i class="bi bi-volume-up"></i>
+            <span id="voiceCheckText">Checking the interviewer voice…</span>
+            <button type="button" class="btn-outline-app btn-sm ms-auto" id="testVoiceBtn"><i class="bi bi-play-fill"></i> Test voice</button>
+          </div>
+
           <div class="form-check mb-2">
             <input class="form-check-input" type="checkbox" id="readAloud" checked>
-            <label class="form-check-label" for="readAloud">Read questions aloud</label>
+            <label class="form-check-label" for="readAloud">Interviewer speaks the questions</label>
+          </div>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="handsFree" checked>
+            <label class="form-check-label" for="handsFree">Hands-free: microphone turns on after each question</label>
+          </div>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" id="followUps" checked>
+            <label class="form-check-label" for="followUps">Real interview mode: the interviewer asks follow-up questions on your answers</label>
           </div>
           <div class="form-check mb-4">
             <input class="form-check-input" type="checkbox" id="instantFeedback">
@@ -158,6 +172,7 @@
   <script src="../../assets/js/permissions.js"></script>
   <script src="../../assets/js/streams.js"></script>
   <script src="../../assets/js/i18n-interview.js"></script>
+  <script src="../../assets/js/voice.js"></script>
   <script>
   (function () {
     var $ = function (id) { return document.getElementById(id); };
@@ -193,8 +208,23 @@
     Streams.list.forEach(function (st) {
       var o = document.createElement('option'); o.value = st.id; o.textContent = st.name; $('stream').appendChild(o);
     });
+    // The post being interviewed for decides the field first (e.g. Tahsildar → Government)
+    var fromPos = Streams.detect({ title: $('position').value });
+    if (fromPos.id !== 'general') chosen = fromPos.id;
     $('stream').value = chosen;
-    $('streamHint').textContent = hasResume && detected.id !== 'general' ? 'Detected from your resume: ' + detected.name + '. Change it if this is wrong.' : 'Choose the field you are interviewing in.';
+    var userPickedStream = false;
+    function streamHint(src) {
+      var nm = Streams.get($('stream').value).name;
+      $('streamHint').textContent = src === 'position' ? 'Matched to the post: ' + nm + '. Change it if this is wrong.'
+        : hasResume && detected.id !== 'general' ? 'Detected from your resume: ' + nm + '. Change it if this is wrong.' : 'Choose the field you are interviewing in.';
+    }
+    streamHint(fromPos.id !== 'general' ? 'position' : 'resume');
+    $('stream').addEventListener('change', function () { userPickedStream = true; streamHint('user'); });
+    $('position').addEventListener('input', function () {
+      if (userPickedStream) return;
+      var r = Streams.detect({ title: this.value });
+      if (r.id !== 'general' && r.id !== $('stream').value) { $('stream').value = r.id; renderTypes(); streamHint('position'); }
+    });
 
     // Interview types depend on the field
     function renderTypes() {
@@ -246,6 +276,34 @@
     if (last.numQuestions) $('numQ').value = String(last.numQuestions);
     if (last.style) $('style').value = last.style;
     if (last.mute) $('readAloud').checked = false;
+    if (last.handsFree === false) $('handsFree').checked = false;
+    if (last.followUps === false) $('followUps').checked = false;
+    if (!(window.SpeechRecognition || window.webkitSpeechRecognition)) { $('handsFree').checked = false; $('handsFree').disabled = true; }
+
+    // Can this phone speak the chosen language properly?
+    var SAMPLE = { en: 'Hello. Please introduce yourself.', hi: 'नमस्ते। कृपया अपना परिचय दीजिए।', mr: 'नमस्कार. कृपया तुमची ओळख करून द्या.',
+      gu: 'નમસ્તે. કૃપા કરીને તમારો પરિચય આપો.', bn: 'নমস্কার। অনুগ্রহ করে নিজের পরিচয় দিন।', ta: 'வணக்கம். உங்களைப் பற்றி அறிமுகப்படுத்துங்கள்.',
+      te: 'నమస్కారం. దయచేసి మిమ్మల్ని పరిచయం చేసుకోండి.', kn: 'ನಮಸ್ಕಾರ. ದಯವಿಟ್ಟು ನಿಮ್ಮನ್ನು ಪರಿಚಯಿಸಿಕೊಳ್ಳಿ.', ml: 'നമസ്കാരം. ദയവായി സ്വയം പരിചയപ്പെടുത്തുക.',
+      pa: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ। ਕਿਰਪਾ ਕਰਕੇ ਆਪਣੀ ਜਾਣ-ਪਛਾਣ ਕਰਾਓ।' };
+    var voiceSeq = 0;
+    async function voiceCheck() {
+      var code = $('lang').value, l = InterviewI18n.lang(code), my = ++voiceSeq;
+      if (!window.Voice) return;
+      $('voiceCheckText').textContent = 'Checking the ' + l.name + ' voice…';
+      var r = await Voice.check(code);
+      if (my !== voiceSeq) return;                       // a newer language was chosen meanwhile
+      var el = $('voiceCheck'); el.className = 'voice-check mb-3';
+      if (r.cloud) { $('voiceCheckText').textContent = 'Natural ' + l.name + ' interviewer voice ready.'; el.classList.add('ok'); }
+      else if (r.device && !r.substitute) { $('voiceCheckText').textContent = l.name + ' voice ready on this phone.'; el.classList.add('ok'); }
+      else if (r.device && r.substitute) { $('voiceCheckText').textContent = 'No Marathi voice on this phone — a Hindi voice will read the Devanagari text. For a true Marathi voice: Android Settings → Text-to-speech → Google → Install voice data → Marathi.'; el.classList.add('warn'); }
+      else { $('voiceCheckText').textContent = 'This phone has no ' + l.name + ' voice: questions will be shown as text. To add it: Android Settings → Text-to-speech → Google → Install voice data → ' + l.name + '.'; el.classList.add('warn'); }
+    }
+    $('lang').addEventListener('change', voiceCheck);
+    setTimeout(voiceCheck, 300);
+    $('testVoiceBtn').addEventListener('click', function () {
+      var code = $('lang').value;
+      Voice.speak(SAMPLE[code] || SAMPLE.en, code, {}).then(function (ok) { if (!ok) Utils.showToast('No voice available for this language on this phone.', 'warning', 3500); });
+    });
 
     // Mic
     async function refreshMicBadge() { if (window.AppPermissions) await AppPermissions.renderMicStatusBadge('#micStatusBadge'); }
@@ -273,7 +331,9 @@
         style: $('style').value,
         language: $('lang').value,
         instantFeedback: $('instantFeedback').checked,
-        mute: !$('readAloud').checked
+        mute: !$('readAloud').checked,
+        handsFree: $('handsFree').checked,
+        followUps: $('followUps').checked
       };
       sessionStorage.setItem('ipa_interview_setup', JSON.stringify(setup));
       localStorage.setItem('mm_last_setup', JSON.stringify(setup));
