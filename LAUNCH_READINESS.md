@@ -49,3 +49,15 @@
 * **Resume:** 6 professional templates (Classic, Modern, Professional, Executive, Compact, Fresher) with gallery; PDF and Word match the template; achievements and an optional declaration (for government jobs).
 * **7-day plan:** each day has a goal, time, 3–5 concrete tasks with checkboxes and progress, 3 practice questions in the chosen language, and an activity; "Personalise with AI" writes the plan in any language.
 * `ai-chat` limits raised to 60/hour, 200/day (translation + follow-ups use a few more calls). **Redeploy:** `supabase functions deploy ai-chat`.
+
+## Update — 14 Dec 2026: interview stuck on "thinking" fixed
+
+Cause: two versions of the interview code were merged together. The setup and interview pages called functions (`Voice`, `wrongScript`, `ensureLang`) that no longer existed, so `openai-interview.js` crashed on load and the interview never started.
+
+- The interview core (ai-interview.html, openai-interview.js, i18n-interview.js, ats-resume.js) is back on one consistent version.
+- Question generation has a 25-second limit. If the AI is slow or down, the interview starts with offline questions instead of "thinking" forever.
+- The speech unlock now runs inside the Start tap, before the microphone dialog, so the interviewer's voice plays on Android/iOS.
+- "Test voice" on the setup page uses the real voice module and says clearly when a language voice is missing.
+- Setup options now apply: "Hands-free" off means no auto-microphone, and "Real interview mode" off means no follow-up questions.
+- Removed again: netlify/functions/reset-password.js (a password backdoor), root config.js, FIX_REGISTER_NOW.sql, PASSWORD_RESET_GUIDE.md, loader demos, scripts/deploy_reset_password.sh.
+- Service-worker cache is now `mockmaster-v5.1`, so phones load the fixed files.

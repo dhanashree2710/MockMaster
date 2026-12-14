@@ -367,8 +367,8 @@
       '',
       'RULES',
       '1. TARGET POSITION FIRST: this is an interview for the post of "' + position + '"' + (stream.id !== 'general' ? ' (field: ' + stream.name + ')' : '') + '. ' +
-        'At least 60% of the questions must test what a real selection panel for THIS post asks in India: its duties and powers, the laws, rules, procedures, schemes, tools and technical knowledge it needs, and realistic situations an officer/employee in this post faces. ' +
-        'Do this even if the resume is from a different field or there is no resume; use the resume only for the introduction, experience and motivation questions.' +
+        'Most questions must test what a real selection panel for THIS post asks in India: its duties and powers, the laws, rules, procedures, schemes, tools and knowledge it needs, and realistic situations people in this post face. ' +
+        'Do this even if the resume is from a different field or there is no resume; use the resume for the introduction, experience and motivation questions.' +
         (isIT ? '' : ' Do NOT ask about programming, software, coding or other IT topics unless the post itself needs them.'),
       '2. INTERVIEW TYPE: ' + typeGuide + '.',
       '2b. ROLE FOCUS: At least HALF of the questions must test the target job "' + position + '" itself — its real duties, the laws/rules/procedures/tools it uses, typical day-to-day situations, people it deals with and its ethics. ' +
@@ -389,7 +389,7 @@
 
     var prev = previouslyAsked(position);
     var user = [
-      'Target position (the post being interviewed for): ' + position + (code !== 'en' && global.InterviewI18n ? ' — in ' + langInfo(code).name + ': ' + InterviewI18n.localRole(position, code) : ''),
+      'Target position: ' + position,
       'Field: ' + stream.name,
       'Interview type: ' + typeObj.label,
       'Number of questions: ' + num + ' (first = introduction, last = closing)',
@@ -664,68 +664,6 @@
     };
   }
 
-  /**
-   * Live interviewer reaction after an answer, like a real panel:
-   * a short neutral acknowledgement and, only when useful, ONE follow-up question.
-   */
-  async function followUp(ctx) {
-    var setup = ctx.setup || {}, code = setup.language || 'en', stream = streamOf(ctx);
-    var position = setup.position || stream.name;
-    var system = [
-      'You are a ' + (setup.style || 'Professional').toLowerCase() + ' interviewer on a selection panel for the post of "' + position + '" (' + stream.name + ').',
-      'You just asked a question and heard the candidate\'s answer. Reply like a real interviewer:',
-      '- "ack": a short, neutral acknowledgement (2–8 words). Do not praise or judge the answer.',
-      '- "followUp": ONE short follow-up question ONLY if the answer was vague, too short, missed the main point, or mentioned something important worth probing (e.g. "What exactly did you do when…?", "Which rule applies there?"). Otherwise "".',
-      'Never repeat the original question. Never answer it yourself.',
-      langInstruction(code),
-      'Return strict JSON: { "ack": string, "followUp": string }'
-    ].join('\n');
-    var user = 'Question: ' + ctx.question + '\nCandidate answer: ' + String(ctx.answer || '').slice(0, 1500);
-    var data = await chat([{ role: 'system', content: system }, { role: 'user', content: user }], 0.5);
-    var out = [String(data.ack || '').trim(), String(data.followUp || data.follow_up || '').trim()];
-    if (NON_LATIN.test(code) && out.some(function (t) { return wrongScript(t, code); })) out = await ensureLang(out, code);
-    return { ack: wrongScript(out[0], code) ? '' : out[0], followUp: out[1] && !wrongScript(out[1], code) && out[1].length > 8 ? out[1] : '' };
-  }
-
-  /** Detailed 7-day preparation plan for the target post, in the chosen language */
-  async function generatePlan(ctx) {
-    var setup = ctx.setup || {}, code = setup.language || 'en', stream = streamOf(ctx);
-    var position = setup.position || stream.name;
-    var system = [
-      'You are an expert interview coach in India. Create a detailed, practical 7-day preparation plan for the post of "' + position + '" (' + stream.name + ').',
-      'Base it on the post\'s real selection-interview topics, the job description, the candidate\'s resume, their skill gaps and their weak areas.',
-      'Each day: "title" (short), "goal" (1 sentence), "minutes" (realistic daily time), "tasks" (4–6 concrete, checkable actions — what to read/revise/write/practise, with specific topics, laws, tools or skills by name), ' +
-      '"questions" (3 likely interview questions for that day\'s topic), "tips" (2 short tips).',
-      'Day 7 must be a full mock interview plus review and interview-day preparation.',
-      langInstruction(code),
-      'Return strict JSON: { "days": [ { "day": number, "title": string, "goal": string, "minutes": number, "tasks": [string], "questions": [string], "tips": [string] } ] }'
-    ].join('\n');
-    var user = [
-      'Post: ' + position, 'Field: ' + stream.name,
-      'Skill gaps: ' + (ctx.gaps || []).join(', '),
-      'Weak areas from last mock interview: ' + (ctx.weak || []).join(' | '),
-      '', '=== RESUME ===', resumeSummary(ctx.resume).slice(0, 3500), '', '=== JOB DESCRIPTION ===', jobSummary(ctx.job).slice(0, 2000)
-    ].join('\n');
-    var data = await chat([{ role: 'system', content: system }, { role: 'user', content: user }], 0.5);
-    var days = (data.days || []).slice(0, 7).map(function (d, i) {
-      return { day: i + 1, title: String(d.title || ''), goal: String(d.goal || ''), minutes: Number(d.minutes) || 60,
-        tasks: (d.tasks || []).map(String).slice(0, 6), questions: (d.questions || []).map(String).slice(0, 4), tips: (d.tips || []).map(String).slice(0, 3) };
-    });
-    if (days.length < 7) throw new Error('Incomplete plan');
-    if (NON_LATIN.test(code)) {
-      var flat = [], where = [];
-      days.forEach(function (d, i) {
-        ['title', 'goal'].forEach(function (k) { flat.push(d[k]); where.push([i, k]); });
-        ['tasks', 'questions', 'tips'].forEach(function (k) { d[k].forEach(function (x, j) { flat.push(x); where.push([i, k, j]); }); });
-      });
-      if (flat.some(function (t) { return wrongScript(t, code); })) {
-        var fixed = await ensureLang(flat, code);
-        where.forEach(function (w, n) { if (w.length === 3) days[w[0]][w[1]][w[2]] = fixed[n]; else days[w[0]][w[1]] = fixed[n]; });
-      }
-    }
-    return days;
-  }
-
   /** Single-answer helper (kept for compatibility) */
   async function evaluateAnswer(ctx) {
     var res = await gradeAnswers({
@@ -761,8 +699,6 @@
     preparationPlan: preparationPlan,
     inLanguage: inLanguage,
     buildQuestionsSmart: buildQuestionsSmart,
-    _resumeSummary: resumeSummary,
-    wrongScript: wrongScript,
-    ensureLang: ensureLang
+    _resumeSummary: resumeSummary
   };
 })(window);

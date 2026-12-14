@@ -286,23 +286,39 @@
       te: 'నమస్కారం. దయచేసి మిమ్మల్ని పరిచయం చేసుకోండి.', kn: 'ನಮಸ್ಕಾರ. ದಯವಿಟ್ಟು ನಿಮ್ಮನ್ನು ಪರಿಚಯಿಸಿಕೊಳ್ಳಿ.', ml: 'നമസ്കാരം. ദയവായി സ്വയം പരിചയപ്പെടുത്തുക.',
       pa: 'ਸਤ ਸ੍ਰੀ ਅਕਾਲ। ਕਿਰਪਾ ਕਰਕੇ ਆਪਣੀ ਜਾਣ-ਪਛਾਣ ਕਰਾਓ।' };
     var voiceSeq = 0;
+    function setVoiceMsg(text, cls) {
+      var el = $('voiceCheck'); el.className = 'voice-check mb-3' + (cls ? ' ' + cls : '');
+      $('voiceCheckText').textContent = text;
+    }
     async function voiceCheck() {
       var code = $('lang').value, l = InterviewI18n.lang(code), my = ++voiceSeq;
-      if (!window.Voice) return;
-      $('voiceCheckText').textContent = 'Checking the ' + l.name + ' voice…';
-      var r = await Voice.check(code);
+      if (!window.MMVoice || !('speechSynthesis' in window) && !(window.APP_CONFIG && APP_CONFIG.ttsCloudUrl)) {
+        setVoiceMsg('This browser cannot speak. Questions will be shown as text — you can still answer by typing or voice.', 'warn'); return;
+      }
+      setVoiceMsg('Checking the ' + l.name + ' voice…');
+      var ok = false;
+      try { ok = await MMVoice.hasVoice(code); } catch (_) {}
       if (my !== voiceSeq) return;                       // a newer language was chosen meanwhile
-      var el = $('voiceCheck'); el.className = 'voice-check mb-3';
-      if (r.cloud) { $('voiceCheckText').textContent = 'Natural ' + l.name + ' interviewer voice ready.'; el.classList.add('ok'); }
-      else if (r.device && !r.substitute) { $('voiceCheckText').textContent = l.name + ' voice ready on this phone.'; el.classList.add('ok'); }
-      else if (r.device && r.substitute) { $('voiceCheckText').textContent = 'No Marathi voice on this phone — a Hindi voice will read the Devanagari text. For a true Marathi voice: Android Settings → Text-to-speech → Google → Install voice data → Marathi.'; el.classList.add('warn'); }
-      else { $('voiceCheckText').textContent = 'This phone has no ' + l.name + ' voice: questions will be shown as text. To add it: Android Settings → Text-to-speech → Google → Install voice data → ' + l.name + '.'; el.classList.add('warn'); }
+      if (window.APP_CONFIG && APP_CONFIG.ttsCloudUrl) setVoiceMsg('Natural ' + l.name + ' interviewer voice ready.', 'ok');
+      else if (ok && code === 'mr' && !(speechSynthesis.getVoices() || []).some(function (v) { return /^mr/i.test(v.lang); }))
+        setVoiceMsg('No Marathi voice on this phone — a Hindi voice will read the Marathi (Devanagari) text. For a true Marathi voice: Settings → Text-to-speech → Google → Install voice data → Marathi.', 'warn');
+      else if (ok) setVoiceMsg(l.name + ' voice ready. Tap “Test voice” to hear it.', 'ok');
+      else setVoiceMsg('This phone has no ' + l.name + ' voice: questions will be shown as text. To add it: Settings → Text-to-speech → Google → Install voice data → ' + l.name + '.', 'warn');
     }
     $('lang').addEventListener('change', voiceCheck);
     setTimeout(voiceCheck, 300);
-    $('testVoiceBtn').addEventListener('click', function () {
-      var code = $('lang').value;
-      Voice.speak(SAMPLE[code] || SAMPLE.en, code, {}).then(function (ok) { if (!ok) Utils.showToast('No voice available for this language on this phone.', 'warning', 3500); });
+    $('testVoiceBtn').addEventListener('click', async function () {
+      var code = $('lang').value, btn = this;
+      if (!window.MMVoice) return Utils.showToast('Voice is not available in this browser.', 'warning', 3500);
+      // first speak inside the tap so mobile browsers allow audio
+      try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (_) {}
+      btn.disabled = true;
+      var done = function () { btn.disabled = false; };
+      var r = await MMVoice.speak(SAMPLE[code] || SAMPLE.en, code, { onend: done });
+      if (!r || !r.spoken) {
+        done();
+        Utils.showToast('No ' + InterviewI18n.lang(code).name + ' voice on this phone. Install it in Settings → Text-to-speech, or continue — questions will be shown as text.', 'warning', 5000);
+      } else setTimeout(done, 8000);
     });
 
     // Mic

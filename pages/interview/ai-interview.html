@@ -94,7 +94,6 @@
   <script src="../../assets/js/permissions.js"></script>
   <script src="../../assets/js/streams.js"></script>
   <script src="../../assets/js/i18n-interview.js"></script>
-  <script src="../../assets/js/voice.js"></script>
   <script src="../../assets/js/interview-questions.js"></script>
   <script src="../../assets/js/interview-engine.js"></script>
   <script src="../../assets/js/openai-interview.js"></script>
@@ -248,7 +247,8 @@
     function repeatQuestion() {
       var q = state.questions[state.current]; if (!q || busy) return;
       stopMic();
-      askCurrent(true, t('repeating'));
+      addMessage({ who: 'ai', kind: 'sys', text: t('repeating') });
+      askCurrent(true);
     }
 
     async function explainQuestion() {
@@ -257,7 +257,7 @@
       q.explainCount = (q.explainCount || 0) + 1;
       var text = '';
       // 1st tap: the explanation prepared with the question (instant, works offline)
-      if (q.explainCount === 1 && q.explain && !InterviewScoring.wrongScript(q.explain, L())) text = q.explain;
+      if (q.explainCount === 1 && q.explain && (!q.lang || q.lang === L())) text = q.explain;
       // 2nd tap (or none prepared): ask the AI for a simpler explanation of THIS question
       if (!text && window.OpenAIInterview && OpenAIInterview.isConfigured()) {
         busy = true; setControls(false); typing(true); status('thinking');
@@ -277,7 +277,7 @@
       }
       q.lastExplain = text;
       addMessage({ who: 'ai', kind: 'note', tag: t('explaining'), text: text + '\n\n' + t('explain_then') });
-      // The SAME question stays active — nothing advances. The interviewer says the explanation, then asks again.
+      // The SAME question stays active — nothing advances
       addMessage({ who: 'ai', kind: 'q', text: q.question, qi: state.current });
       setControls(false);
       await speak(t('explaining') + ' ' + text);
@@ -314,7 +314,7 @@
         addMessage({ who: 'user', text: text });
         return intent === 'explain' ? explainQuestion() : repeatQuestion();
       }
-      stopMic(); awaitingAnswer = false;
+      stopMic();
       addMessage({ who: 'user', text: text });
       var a = recordAnswer(text, false);
       if (state.setup.instantFeedback) addMessage({ who: 'ai', kind: 'sys', text: t('score') + ': ' + a.score + '/100' });
@@ -322,7 +322,7 @@
 
       // A real interviewer sometimes digs deeper into what you just said
       var q = state.questions[state.current];
-      var canFollow = !q.isFollowUp && (state.followUps || 0) < maxFollowUps() && !/intro|closing/.test(q.type || '') &&
+      var canFollow = state.setup.followUps !== false && !q.isFollowUp && (state.followUps || 0) < maxFollowUps() && !/intro|closing/.test(q.type || '') &&
         window.OpenAIInterview && OpenAIInterview.isConfigured() && OpenAIInterview.followUp &&
         state.current < state.questions.length - 1;
       if (canFollow) {
@@ -348,54 +348,17 @@
 
     function skip() {
       if (busy || finishing) return;
-      stopMic(); awaitingAnswer = false;
+      stopMic();
       addMessage({ who: 'user', text: t('skipped') });
       recordAnswer('', true);
-      next(t('next_q'));
+      next();
     }
 
-    function pickAck() {
-      var list = t('acks').split('|');
-      return list[Math.floor(Math.random() * list.length)];
-    }
-
-    /** Like a real panel: acknowledge, and sometimes probe deeper with ONE follow-up question */
-    async function react(answer) {
-      var q = state.questions[state.current];
-      var ack = pickAck(), fu = '';
-      var base = state.baseTotal || state.questions.length;
-      var canFollow = state.setup.followUps !== false && window.OpenAIInterview && OpenAIInterview.isConfigured() &&
-        q && !q.isFollowUp && q.type !== 'intro' && q.type !== 'closing' && (state.followUpsUsed || 0) < Math.max(1, Math.floor(base / 3)) &&
-        state.current < state.questions.length - 1;
-      if (canFollow) {
-        busy = true; setControls(false); typing(true); status('thinking');
-        try {
-          var r = await Promise.race([
-            OpenAIInterview.followUp({ question: q.question, answer: answer, setup: state.setup, resume: ctx.resume, job: ctx.job }),
-            new Promise(function (res) { setTimeout(function () { res(null); }, 9000); })
-          ]);
-          if (r) { if (r.ack) ack = r.ack; fu = r.followUp || ''; }
-        } catch (e) { console.warn('follow-up', e && e.message); }
-        typing(false); busy = false;
-      }
-      if (fu) {
-        state.questions.splice(state.current + 1, 0, { question: fu, type: 'followup', isFollowUp: true, level: q.level, basedOn: q.basedOn || '', lang: L(), explain: '' });
-        state.followUpsUsed = (state.followUpsUsed || 0) + 1;
-        next(ack);
-      } else {
-        next(ack + (state.current < state.questions.length - 2 ? ' ' + t('next_q') : ''));
-      }
-    }
-
-    function next(prefix) {
+    function next() {
       $('answerInput').value = ''; autosize();
       state.current++;
       save();
-      if (state.current >= state.questions.length) {
-        addMessage({ who: 'ai', kind: 'sys', text: t('end_msg') });
-        speak(t('end_msg'), false);
-        return setTimeout(finish, 600);
-      }
+      if (state.current >= state.questions.length) return finish();
       setControls(false);
       var nq = state.questions[state.current];
       var lead = nq.isFollowUp ? ack() : [ack(), state.current === state.questions.length - 1 ? t('last_q') : t('next_q')].join(' ');
@@ -443,10 +406,7 @@
         } catch (e) { console.warn('grading failed', e); }
       }
       // Anything the AI did not grade gets the offline evaluation (same language)
-      answers.forEach(function (a) {
-        if (a.graded !== 'ai') Object.assign(a, InterviewScoring.offlineFeedback(a, L()));
-        else InterviewScoring.repairFeedback(a, L());
-      });
+      answers.forEach(function (a) { if (a.graded !== 'ai') Object.assign(a, InterviewScoring.offlineFeedback(a, L())); });
 
       var totals = InterviewScoring.aggregate(answers);
       if (source === 'ai') {
@@ -457,7 +417,7 @@
           ]);
         } catch (e) { console.warn('summary failed', e); }
       }
-      if (!summary || !summary.summary || InterviewScoring.wrongScript(summary.summary, L())) summary = InterviewScoring.offlineSummary(answers, totals, L());
+      if (!summary || !summary.summary) summary = InterviewScoring.offlineSummary(answers, totals, L());
 
       var cid = state.id;
       var report = {
@@ -518,14 +478,9 @@
       $('micBtn').classList.toggle('rec', on);
       $('micBtn').querySelector('i').className = on ? 'bi bi-stop-fill' : 'bi bi-mic';
     }
-    async function startMic(auto) {
-      if (!SR) { if (!auto) addMessage({ who: 'ai', kind: 'sys', text: t('mic_unsupported') }); return; }
-      if (auto) {
-        // Hands-free only opens the mic silently once permission was given; never nags with prompts
-        var st0 = 'prompt';
-        try { st0 = window.AppPermissions ? await AppPermissions.getMicPermissionState() : 'prompt'; } catch (_) {}
-        if (st0 !== 'granted' || !awaitingAnswer || recording) return;
-      } else if (window.AppPermissions) {
+    async function startMic() {
+      if (!SR) { addMessage({ who: 'ai', kind: 'sys', text: t('mic_unsupported') }); return; }
+      if (window.AppPermissions) {
         try {
           var st = await AppPermissions.getMicPermissionState();
           if (st !== 'granted') {
@@ -624,15 +579,23 @@
         $('voiceModeChk').disabled = !SR;
         $('gate').classList.remove('hidden');
         $('startBtn').onclick = async function () {
+          // Unlock speech FIRST, synchronously inside the tap — after any await the browser no longer
+          // treats it as a user gesture and the interviewer stays silent on Android/iOS.
+          try { speechSynthesis.cancel(); var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (_) {}
           state.voiceMode = $('voiceModeChk').checked && !!SR;
-          if (state.voiceMode && window.AppPermissions) {
-            try { var r = await AppPermissions.ensureMicrophonePermission({ force: false }); if (!r.granted) state.voiceMode = false; } catch (_) {}
-          }
-          // unlock speech on mobile browsers with a silent utterance inside the tap
-          try { var u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } catch (_) {}
           $('gate').classList.add('hidden');
+          if (state.voiceMode && window.AppPermissions) {
+            try { var r = await AppPermissions.ensureMicrophonePermission({ force: false }); if (!r.granted) state.voiceMode = false; } catch (_) { state.voiceMode = false; }
+          }
           save(); resolve();
         };
+      });
+    }
+
+    function withTimeout(p, ms) {
+      return new Promise(function (resolve, reject) {
+        var tm = setTimeout(function () { reject(new Error('timeout')); }, ms);
+        Promise.resolve(p).then(function (v) { clearTimeout(tm); resolve(v); }, function (e) { clearTimeout(tm); reject(e); });
       });
     }
 
@@ -671,13 +634,20 @@
         };
         applyStaticUI(); setControls(false); status('thinking');
         overlay(t('preparing'), '');
-        var result = await OpenAIInterview.buildQuestionsSmart({ resume: ctx.resume, job: ctx.job, setup: setup });
+        if (setup.handsFree === false) state.voiceMode = false;
+        var result;
+        try {
+          // Never stay on "thinking": if the AI is slow or unreachable, start with offline questions
+          result = await withTimeout(OpenAIInterview.buildQuestionsSmart({ resume: ctx.resume, job: ctx.job, setup: setup }), 25000);
+        } catch (e) {
+          console.warn('[interview] AI questions unavailable, using offline set:', e && e.message);
+          result = { questions: [], source: 'offline' };
+        }
         overlay('');
         state.questions = (result.questions || []).slice(0, setup.numQuestions || 10);
         state.source = result.source;
         if (!state.questions.length) state.questions = InterviewEngine.buildLocalQuestions({ resume: ctx.resume, job: ctx.job, setup: setup });
         resumedAt = Date.now();
-        state.baseTotal = state.questions.length;
         if (result.source !== 'ai' && OpenAIInterview.isConfigured()) addMessage({ who: 'ai', kind: 'sys', text: t('offline_note') });
         save();
         await gate();                                   // a tap is needed before the browser lets us speak
@@ -691,7 +661,11 @@
       timerHandle = setInterval(function () { tickTimer(); }, 1000);
       setInterval(save, 10000);
     }
-    boot().catch(function (e) { console.error(e); overlay(''); });
+    boot().catch(function (e) {
+      console.error(e); overlay('');
+      // Last resort: show a clear message instead of an endless "thinking" state
+      try { status('listening'); addMessage({ who: 'ai', kind: 'sys', text: 'Something went wrong while starting. Please go back and tap Start again.' }); } catch (_) {}
+    });
   })();
   </script>
   <script src="../../assets/js/auth-guard.js"></script>
