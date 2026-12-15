@@ -300,9 +300,11 @@
       try { ok = await MMVoice.hasVoice(code); } catch (_) {}
       if (my !== voiceSeq) return;                       // a newer language was chosen meanwhile
       if (window.APP_CONFIG && APP_CONFIG.ttsCloudUrl) setVoiceMsg('Natural ' + l.name + ' interviewer voice ready.', 'ok');
-      else if (ok && code === 'mr' && !(speechSynthesis.getVoices() || []).some(function (v) { return /^mr/i.test(v.lang); }))
-        setVoiceMsg('No Marathi voice on this phone — a Hindi voice will read the Marathi (Devanagari) text. For a true Marathi voice: Settings → Text-to-speech → Google → Install voice data → Marathi.', 'warn');
-      else if (ok) setVoiceMsg(l.name + ' voice ready. Tap “Test voice” to hear it.', 'ok');
+      else if (ok) {
+        var g = MMVoice.gender ? await MMVoice.gender(code) : 'female';
+        if (my !== voiceSeq) return;
+        setVoiceMsg(l.name + ' voice ready — your interviewer is ' + (g === 'male' ? 'Arjun' : 'Ananya') + '. Tap “Test voice” to hear it.', 'ok');
+      }
       else setVoiceMsg('This phone has no ' + l.name + ' voice: questions will be shown as text. To add it: Settings → Text-to-speech → Google → Install voice data → ' + l.name + '.', 'warn');
     }
     $('lang').addEventListener('change', voiceCheck);

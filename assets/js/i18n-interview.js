@@ -12,27 +12,10 @@
 (function (global) {
   'use strict';
 
+  // Interview languages offered in the app: English and Hindi only.
   var LANGS = [
     { code: 'en', name: 'English', native: 'English', bcp47: 'en-IN', offline: true },
-    { code: 'hi', name: 'Hindi', native: 'हिन्दी', bcp47: 'hi-IN', offline: true },
-    { code: 'mr', name: 'Marathi', native: 'मराठी', bcp47: 'mr-IN', offline: true },
-    { code: 'gu', name: 'Gujarati', native: 'ગુજરાતી', bcp47: 'gu-IN', offline: true },
-    { code: 'bn', name: 'Bengali', native: 'বাংলা', bcp47: 'bn-IN', offline: true },
-    { code: 'ta', name: 'Tamil', native: 'தமிழ்', bcp47: 'ta-IN', offline: true },
-    { code: 'te', name: 'Telugu', native: 'తెలుగు', bcp47: 'te-IN', offline: true },
-    { code: 'kn', name: 'Kannada', native: 'ಕನ್ನಡ', bcp47: 'kn-IN', offline: true },
-    { code: 'ml', name: 'Malayalam', native: 'മലയാളം', bcp47: 'ml-IN', offline: true },
-    { code: 'pa', name: 'Punjabi', native: 'ਪੰਜਾਬੀ', bcp47: 'pa-IN', offline: true },
-    { code: 'or', name: 'Odia', native: 'ଓଡ଼ିଆ', bcp47: 'or-IN', offline: false },
-    { code: 'ur', name: 'Urdu', native: 'اردو', bcp47: 'ur-IN', offline: false, rtl: true },
-    { code: 'as', name: 'Assamese', native: 'অসমীয়া', bcp47: 'as-IN', offline: false },
-    { code: 'es', name: 'Spanish', native: 'Español', bcp47: 'es-ES', offline: false },
-    { code: 'fr', name: 'French', native: 'Français', bcp47: 'fr-FR', offline: false },
-    { code: 'de', name: 'German', native: 'Deutsch', bcp47: 'de-DE', offline: false },
-    { code: 'pt', name: 'Portuguese', native: 'Português', bcp47: 'pt-BR', offline: false },
-    { code: 'ar', name: 'Arabic', native: 'العربية', bcp47: 'ar-SA', offline: false, rtl: true },
-    { code: 'ja', name: 'Japanese', native: '日本語', bcp47: 'ja-JP', offline: false },
-    { code: 'zh', name: 'Chinese (Simplified)', native: '简体中文', bcp47: 'zh-CN', offline: false }
+    { code: 'hi', name: 'Hindi', native: 'हिन्दी', bcp47: 'hi-IN', offline: true }
   ];
 
   // ---------------------------------------------------------------- UI strings
@@ -86,7 +69,7 @@
       question_of: 'प्रश्न {n} / {total}', type_answer: 'अपना उत्तर लिखें, या माइक दबाकर बोलें…',
       submit: 'उत्तर भेजें', skip: 'छोड़ें', repeat: 'दोबारा सुनें', explain: 'मुझे समझ नहीं आया',
       end: 'इंटरव्यू समाप्त करें', end_confirm: 'क्या आप अभी इंटरव्यू समाप्त करके रिपोर्ट देखना चाहते हैं?',
-      preparing: 'आपके रिज़्यूमे से प्रश्न तैयार हो रहे हैं…', speaking: 'बोल रहा है', listening: 'सुन रहा है', thinking: 'सोच रहा है…',
+      preparing: 'आपके रिज़्यूमे से प्रश्न तैयार हो रहे हैं…', speaking: 'बोल रही है', listening: 'सुन रही है', thinking: 'सोच रही है…',
       repeating: 'ज़रूर, प्रश्न फिर से:', explaining: 'कोई बात नहीं — इस प्रश्न का मतलब यह है:',
       explain_then: 'आराम से सोचें और तैयार होने पर उत्तर दें।', skipped: '(छोड़ा गया)',
       resumed: 'आपका इंटरव्यू वहीं से फिर शुरू हो गया है जहाँ आपने छोड़ा था।',
@@ -785,11 +768,24 @@
   function fmt(s, vars) {
     return String(s || '').replace(/\{(\w+)\}/g, function (m, k) { return vars && vars[k] != null ? vars[k] : m; });
   }
+  // Masculine Hindi forms, used only when the phone's voice is male (persona "Arjun")
+  var UI_MALE = {
+    hi: {
+      greet: "नमस्ते {name}, आपका स्वागत है! मैं {iv} हूँ, और आज {role} पद के लिए आपका इंटरव्यू लूँगा। इस इंटरव्यू में {n} प्रश्न हैं। असली इंटरव्यू की तरह सहज होकर उत्तर दीजिए। क्या हम शुरू करें?",
+      closing: "धन्यवाद {name}। इसी के साथ इंटरव्यू समाप्त होता है। मैं अभी आपकी विस्तृत प्रतिक्रिया तैयार कर रहा हूँ।",
+      listening_now: "सुन रहा हूँ… अपना उत्तर बोलिए",
+      speaking: 'बोल रहा है', listening: 'सुन रहा है', thinking: 'सोच रहा है…',
+      ack: ["धन्यवाद।", "ठीक है, समझ गया।", "अच्छा, धन्यवाद।", "ठीक है, आगे बढ़ते हैं।", "अच्छा। धन्यवाद।"]
+    }
+  };
+  var gender = 'female';
+  function setGender(g) { gender = g === 'male' ? 'male' : 'female'; }
   function ui(code, key, vars) {
+    if (gender === 'male' && UI_MALE[code] && UI_MALE[code][key] != null) return fmt(UI_MALE[code][key], vars);
     var table = UI[code] || UI.en;
     return fmt(table[key] != null ? table[key] : UI.en[key], vars);
   }
-  function uiRaw(code, key) { var t = UI[code] || UI.en; return t[key] != null ? t[key] : UI.en[key]; }
+  function uiRaw(code, key) { if (gender === 'male' && UI_MALE[code] && UI_MALE[code][key] != null) return UI_MALE[code][key]; var t = UI[code] || UI.en; return t[key] != null ? t[key] : UI.en[key]; }
   function templates(code) { return T[code] || null; }
   function hasOffline(code) { return !!T[code]; }
 
@@ -805,7 +801,7 @@
   }
 
   global.InterviewI18n = {
-    LANGS: LANGS, lang: lang, ui: ui, uiRaw: uiRaw, fmt: fmt, localizeRole: localizeRole, templates: templates, hasOffline: hasOffline,
+    LANGS: LANGS, lang: lang, ui: ui, setGender: setGender, getGender: function () { return gender; }, uiRaw: uiRaw, fmt: fmt, localizeRole: localizeRole, templates: templates, hasOffline: hasOffline,
     detectIntent: detectIntent, pickVoice: pickVoice
   };
 })(typeof window !== 'undefined' ? window : globalThis);

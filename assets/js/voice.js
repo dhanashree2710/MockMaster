@@ -33,7 +33,21 @@
     setTimeout(function () { load(); resolve(voices); }, 1800);
   });
 
-  function score(v) { return (/google|natural|neural|online|premium|enhanced/i.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1); }
+  // Voice gender is not exposed by the Web Speech API, so we read it from well-known voice names.
+  var FEMALE = /female|woman|swara|kalpana|heera|neerja|lekha|veena|aditi|raveena|kajal|aarti|ananya|zira|samantha|karen|-x-hia|-x-hic|-x-ena|-x-enc|^google हिन्दी$/i;
+  var MALE = /(^|[^e])male|hemant|madhur|ravi\b|prabhat|rishi|kunal|arjun|david|daniel|aaron|fred|rocko|-x-hid|-x-hie|-x-end|-x-ene/i;
+  function genderOf(v) {
+    if (!v) return 'unknown';
+    var n = String(v.name || '') + ' ' + String(v.voiceURI || '');
+    if (FEMALE.test(n.trim()) || FEMALE.test(String(v.name || ''))) return 'female';
+    if (MALE.test(n)) return 'male';
+    return 'unknown';
+  }
+  // Prefer a woman's voice (the interviewer is "Ananya"), then quality
+  function score(v) {
+    var g = genderOf(v);
+    return (g === 'female' ? 6 : g === 'male' ? -6 : 0) + (/google|natural|neural|online|premium|enhanced/i.test(v.name) ? 2 : 0) + (v.localService ? 0 : 1);
+  }
   function voiceFor(code) {
     var want = (BCP[code] || code).toLowerCase();
     var exact = voices.filter(function (v) { return String(v.lang).toLowerCase().replace('_', '-') === want; });
@@ -142,5 +156,14 @@
     return code === 'en' ? !!englishVoice() : !!nativeVoice(code);
   }
 
-  global.MMVoice = { speak: speak, cancel: cancel, hasVoice: hasVoice, runs: runs, ready: ready };
+  /** 'female' | 'male' for the voice that will read this language ('female' when unknown or cloud) */
+  async function gender(code) {
+    if (global.APP_CONFIG && APP_CONFIG.ttsCloudUrl) return 'female';
+    if (!('speechSynthesis' in global)) return 'female';
+    await ready;
+    var nat = code === 'en' ? { voice: englishVoice() } : nativeVoice(code);
+    return genderOf(nat && nat.voice) === 'male' ? 'male' : 'female';
+  }
+
+  global.MMVoice = { speak: speak, cancel: cancel, hasVoice: hasVoice, runs: runs, ready: ready, gender: gender, genderOf: genderOf };
 })(window);

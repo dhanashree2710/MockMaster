@@ -61,3 +61,10 @@ Cause: two versions of the interview code were merged together. The setup and in
 - Setup options now apply: "Hands-free" off means no auto-microphone, and "Real interview mode" off means no follow-up questions.
 - Removed again: netlify/functions/reset-password.js (a password backdoor), root config.js, FIX_REGISTER_NOW.sql, PASSWORD_RESET_GUIDE.md, loader demos, scripts/deploy_reset_password.sh.
 - Service-worker cache is now `mockmaster-v5.1`, so phones load the fixed files.
+
+## Update — 14 Dec 2026 (2): Hindi + English only, interviewer voice matches the name
+
+- Interview languages are now English and Hindi only (setup, preparation plan, settings). An old saved interview in another language restarts in English.
+- The app now prefers a female voice on the phone, so "Ananya" sounds like a woman. If the phone has only a male voice, the interviewer becomes "Arjun" and Hindi uses masculine forms (लूँगा, सुन रहा हूँ, समझ गया). This also applies to the AI follow-up lines.
+- The setup page names the interviewer the user will hear ("your interviewer is Ananya/Arjun").
+- Service-worker cache is now `mockmaster-v5.2`.

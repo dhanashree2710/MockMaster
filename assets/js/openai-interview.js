@@ -585,7 +585,7 @@
       '- YES if the answer is vague, too short, has no example, makes a claim worth checking, or misses the key point.',
       '- NO if the answer is complete, or it was an introduction/closing question, or the candidate said they do not know.',
       'A follow-up must dig deeper into THEIR answer (ask for a specific example, how exactly, what result, what rule/step) — never a brand-new topic. Max 25 words.',
-      langInstruction(code),
+      (code === 'hi' ? 'You are ' + (setup.ivGender === 'male' ? 'a man: use masculine' : 'a woman: use feminine') + ' Hindi verb forms when you talk about yourself (e.g. ' + (setup.ivGender === 'male' ? '"समझ गया"' : '"समझ गई"') + ').\n' : '') + langInstruction(code),
       'Return strict JSON: { "ask": true|false, "followUp": string }'
     ].join('\n');
     var user = 'Question: ' + ctx.question + '\nCandidate answer: ' + String(ctx.answer || '').slice(0, 1500);

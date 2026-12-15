@@ -599,13 +599,28 @@
       });
     }
 
+    // The interviewer's name and Hindi verb forms always match the voice the phone will use
+    async function applyPersona() {
+      var g = 'female';
+      try { if (!state.setup.mute && window.MMVoice && MMVoice.gender) g = await MMVoice.gender(L()); } catch (_) {}
+      state.ivGender = g; state.setup.ivGender = g;
+      if (I.setGender) I.setGender(g);
+      applyStaticUI();
+    }
+    function interviewerName() { return state.ivGender === 'male' ? 'Arjun' : 'Ananya'; }
+    function allowedLang(setup) {
+      if (setup && !I.LANGS.some(function (l) { return l.code === setup.language; })) setup.language = 'en';
+      return setup;
+    }
+
     function signature(setup) {
       return [setup.position, setup.stream, setup.typeId, setup.language, setup.difficulty, setup.numQuestions].join('|');
     }
 
     async function boot() {
-      var setup = readJSON(sessionStorage, 'ipa_interview_setup') || readJSON(localStorage, 'mm_last_setup');
+      var setup = allowedLang(readJSON(sessionStorage, 'ipa_interview_setup') || readJSON(localStorage, 'mm_last_setup'));
       var saved = readJSON(localStorage, ACTIVE_KEY);
+      if (saved && saved.setup && !I.LANGS.some(function (l) { return l.code === saved.setup.language; })) saved = null;
       var startNew = sessionStorage.getItem('mm_start_new') === '1';
       sessionStorage.removeItem('mm_start_new');
 
@@ -615,7 +630,7 @@
         state = saved;
         state.elapsedBefore = saved.elapsed || saved.elapsedBefore || 0;
         resumedAt = Date.now();
-        applyStaticUI();
+        await applyPersona();
         state.messages.forEach(function (m) { render(m); });
         render({ who: 'ai', kind: 'sys', text: t('resumed') });
         $('answerInput').value = state.draft || ''; autosize();
@@ -632,7 +647,7 @@
           setup: setup, questions: [], answers: [], messages: [], current: 0, elapsedBefore: 0,
           streamName: window.Streams ? Streams.get(setup.stream).name : '', source: 'offline', createdAt: Date.now()
         };
-        applyStaticUI(); setControls(false); status('thinking');
+        await applyPersona(); setControls(false); status('thinking');
         overlay(t('preparing'), '');
         if (setup.handsFree === false) state.voiceMode = false;
         var result;
@@ -652,7 +667,7 @@
         save();
         await gate();                                   // a tap is needed before the browser lets us speak
         resumedAt = Date.now(); state.elapsedBefore = 0;
-        var greet = t('greet', { name: firstName(), iv: 'Ananya', role: displayRole(), n: state.questions.length });
+        var greet = t('greet', { name: firstName(), iv: interviewerName(), role: displayRole(), n: state.questions.length });
         addMessage({ who: 'ai', kind: 'sys', text: greet });
         await speak(greet);
         askCurrent(false);
