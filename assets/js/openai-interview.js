@@ -639,25 +639,32 @@
     var r = ctx.resume || {}, job = ctx.job || {};
     var system = [
       'You are an expert resume writer who optimises resumes for Applicant Tracking Systems (ATS).',
-      'Rewrite the SUMMARY and the BULLETS you are given. Rules:',
-      '1. Never invent employers, job titles, degrees, tools, certifications or numbers. Use only facts present in the input.',
-      '2. Where a measurable result would help but none is given, add a placeholder in square brackets, e.g. "[X%]" or "[number] patients".',
-      '3. Start every bullet with a strong past-tense action verb; 12–28 words; no first person; no ending full stop.',
-      '4. Use the job description\'s wording for skills the candidate ACTUALLY shows; list missing JD skills separately in "missingKeywords" — never add them to bullets.',
-      '5. Summary: 3 lines (40–70 words), the target role in the first sentence, top 4–6 real skills.',
-      '6. Plain text only (no markdown, no emojis), English.',
-      'Return strict JSON: { "summary": string, "experience": [ { "index": number, "bullets": [string] } ], "projects": [ { "index": number, "bullets": [string] } ], "missingKeywords": [string] }'
+      'Rewrite the SUMMARY and the BULLETS you are given so the resume scores high in an ATS for THIS job. Rules:',
+      '1. Never invent employers, job titles, degrees, certifications or numbers. Use only facts present in the input.',
+      '2. JOB KEYWORDS: the input lists the job\'s keywords. Wherever the resume already shows a keyword (even in other words — e.g. "made GST returns" = "GST Returns"), rewrite using the job\'s EXACT keyword wording, in the summary and in the matching bullets.',
+      '3. "skills": return the job keywords that the resume content supports (exact job wording), so they can be added to the Skills section. Do NOT include keywords the resume gives no evidence for — put those in "missingKeywords".',
+      '4. Numbers: give at least one in three bullets a measurable result. Use numbers from the input; when none is given, add a short placeholder in square brackets, e.g. "[number] invoices per month" or "[X%]" — the user will fill it in.',
+      '5. Start every bullet with a strong past-tense action verb (present tense for a current job is also fine); 12–28 words; no first person; no ending full stop.',
+      '6. Summary: 3–4 lines (45–80 words): the target job title in the first sentence, years of experience if known, and 5–7 job keywords the candidate really has.',
+      '7. Plain text only (no markdown, no emojis), English.',
+      'Return strict JSON: { "title": string, "summary": string, "skills": [string], "experience": [ { "index": number, "bullets": [string] } ], "projects": [ { "index": number, "bullets": [string] } ], "missingKeywords": [string] }'
     ].join('\n');
     var payload = {
       targetTitle: r.title || '', summary: r.summary || '', skills: r.skills || [],
       experience: (r.experience || []).map(function (e, i) { return { index: i, role: e.role, company: e.company, bullets: e.bullets || [] }; }),
       projects: (r.projects || []).map(function (p, i) { return { index: i, name: p.name, tech: p.tech, bullets: p.bullets || [] }; }),
-      education: r.education || []
+      education: r.education || [], certifications: r.certifications || []
     };
-    var user = 'JOB DESCRIPTION:\n' + jobSummary(job).slice(0, 3000) + '\n\nRESUME (JSON):\n' + JSON.stringify(payload).slice(0, 9000);
+    var kw = (ctx.keywords || []).slice(0, 30);
+    var user = 'JOB DESCRIPTION:\n' + jobSummary(job).slice(0, 3000) +
+      (kw.length ? '\n\nJOB KEYWORDS (use this exact wording where the resume supports it): ' + kw.join(', ') : '') +
+      (ctx.missing && ctx.missing.length ? '\nNOT YET IN RESUME (add only if the resume content shows it): ' + ctx.missing.slice(0, 20).join(', ') : '') +
+      '\n\nRESUME (JSON):\n' + JSON.stringify(payload).slice(0, 9000);
     var data = await chat([{ role: 'system', content: system }, { role: 'user', content: user }], 0.4);
     return {
+      title: String(data.title || '').trim(),
       summary: String(data.summary || '').trim(),
+      skills: Array.isArray(data.skills) ? data.skills.map(String) : [],
       experience: Array.isArray(data.experience) ? data.experience : [],
       projects: Array.isArray(data.projects) ? data.projects : [],
       missingKeywords: Array.isArray(data.missingKeywords) ? data.missingKeywords.map(String) : []

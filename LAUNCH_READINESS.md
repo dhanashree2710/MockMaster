@@ -68,3 +68,14 @@ Cause: two versions of the interview code were merged together. The setup and in
 - The app now prefers a female voice on the phone, so "Ananya" sounds like a woman. If the phone has only a male voice, the interviewer becomes "Arjun" and Hindi uses masculine forms (लूँगा, सुन रहा हूँ, समझ गया). This also applies to the AI follow-up lines.
 - The setup page names the interviewer the user will hear ("your interviewer is Ananya/Arjun").
 - Service-worker cache is now `mockmaster-v5.2`.
+
+## Update — 17 Dec 2026: same job-match % everywhere; go from resume straight to preparation
+
+- New `assets/js/job-match.js` is now the only job-match engine. The JD page, the ATS builder, the resume upload and the analysis page all use it, so the same resume and JD give the same %. Tested: builder 100% = upload 100% (accountant); builder 50% = upload 50% (nurse).
+- JD keywords are cleaned: no "Skills: Tally", "Good communication skills" or "Qualification: B.Com or M.Com" junk. "or" items count as alternatives. "Preferred / plus" items are bonus and don't lower the score. Synonyms are handled: MS Excel = Excel, Tally Prime = Tally ERP, GSTR-3B = GST.
+- Matching reads the whole resume (summary, skills, bullets, education, certifications), not only the skills list.
+- "Improve with AI" now sends the job keywords. The AI rewrites using the job's exact wording where the resume supports it, adds supported keywords to Skills and adds numbers. Tested on the nurse resume: the match went from 50% to 75%. Download warns if any [placeholder] is left.
+- Builder: "Start mock interview" and "7-day plan" buttons use the resume right away, with no upload and no retyping of the JD.
+- Upload: if a JD is already saved, the match is updated automatically. The analysis page shows the match and a Start interview button. The JD page pre-fills the last JD.
+- Re-uploading the PDF made in the builder keeps the builder draft (template and wording).
+- Service-worker cache is now `mockmaster-v5.3`.

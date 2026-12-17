@@ -8,6 +8,16 @@
   var d = A.load();
   // Start from the uploaded resume when there is no draft, or the draft is for another resume
   var srcStamp = parsed ? String(parsed.uploadedAt || parsed.fileName || '') : '';
+  // Re-uploading the PDF made here must not wipe the draft: keep it when the texts are the same resume
+  function sameResume(draft, up) {
+    try {
+      var a = {}, b = A.plainText(draft).toLowerCase().match(/[a-z0-9]{3,}/g) || [], c = String(up.rawText || '').toLowerCase().match(/[a-z0-9]{3,}/g) || [];
+      if (b.length < 30 || c.length < 30) return false;
+      c.forEach(function (w) { a[w] = 1; });
+      return b.filter(function (w) { return a[w]; }).length / b.length >= 0.85;
+    } catch (_) { return false; }
+  }
+  if (d && parsed && srcStamp && d._src !== srcStamp && (parsed.source === 'builder' || sameResume(d, parsed))) { d._src = srcStamp; A.save(d); }
   if (!d || (srcStamp && d._src !== srcStamp)) { d = parsed ? A.fromParsed(parsed, job) : A.blank(); d._src = srcStamp; }
   if (!d.contact.title && (job.position || job.title)) d.contact.title = job.position || job.title;
   try {
@@ -106,7 +116,8 @@
     $('kwMissWrap').style.display = hasJob && m.missing.length ? '' : 'none';
     $('kwCount').textContent = hasJob ? m.found.length + ' / ' + m.keywords.length : '';
     $('kwFound').innerHTML = m.found.map(function (k) { return '<span class="ats-chip"><i class="bi bi-check2"></i> ' + esc(k) + '</span>'; }).join('');
-    $('kwMissing').innerHTML = m.missing.map(function (k) { return '<button type="button" class="ats-chip miss" data-addskill="' + esc(k) + '">+ ' + esc(k) + '</button>'; }).join('');
+    var part = m.partial || [];
+    $('kwMissing').innerHTML = m.missing.map(function (k) { var p = part.indexOf(k) >= 0; return '<button type="button" class="ats-chip miss' + (p ? ' part' : '') + '" data-addskill="' + esc(k) + '"' + (p ? ' title="Partly in your resume — use the exact words"' : '') + '>+ ' + esc(k) + '</button>'; }).join('');
     $('checks').innerHTML = ch.items.map(function (c) {
       return '<li class="' + (c.ok ? 'ok' : 'no') + '"><i class="bi ' + (c.ok ? 'bi-check-circle-fill' : 'bi-exclamation-circle-fill') + '"></i><div>' + esc(c.label) + (c.ok ? '' : '<small>' + esc(c.tip) + '</small>') + '</div></li>';
     }).join('');
@@ -182,10 +193,41 @@
     a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
   }
+  function placeholders() { var m = A.plainText(d).match(/\[[^\]\n]{1,30}\]/g); return m ? m.length : 0; }
   function ready() {
     if (!d.contact.name || !(d.contact.email || d.contact.phone)) { Utils.showToast('Add your name and email/phone first', 'warning'); return false; }
+    var ph = placeholders();
+    if (ph && !confirm('Your resume still has ' + ph + ' [placeholder]' + (ph > 1 ? 's' : '') + ' like "[number]". Replace them with your real numbers before sending it to employers.\n\nDownload anyway?')) {
+      document.querySelector('.ats-tabs [data-tab="edit"]').click(); return false;
+    }
     return true;
   }
+
+  // ---------------------------------------------------- use this resume now
+  function useThisResume(dest) {
+    if (!d.contact.name || !(d.skills.length || d.experience.length || d.education.length)) {
+      Utils.showToast('Fill in your name, skills and experience or education first', 'warning'); return;
+    }
+    var parsed = A.toParsed(d);
+    d._src = String(parsed.uploadedAt); A.save(d);                 // keep this draft as the source
+    Utils.setStored(STORAGE_KEYS.resume, parsed);
+    if (job && (job.raw_text || job.description || (job.skills || []).length)) Utils.setStored(STORAGE_KEYS.match, JobMatch.match(job, parsed));
+    try { localStorage.removeItem('mm_active_interview'); } catch (_) {}
+    try { sessionStorage.removeItem('ipa_interview_setup'); } catch (_) {}
+    try {
+      if (window.DB && DB.isConfigured && DB.isConfigured() && DB.getSession && DB.getSession() && DB.createResume) {
+        DB.createResume({ fileName: 'MockMaster ATS resume', fileUrl: null, fileType: 'pdf', fileSizeBytes: parsed.rawText.length, rawText: parsed.rawText.slice(0, 12000) })
+          .then(function (row) {
+            if (row && row.id && DB.saveResumeProfile) return DB.saveResumeProfile(row.id, { full_name: parsed.name, email: parsed.email, phone: parsed.phone, summary: parsed.summary,
+              experience_json: parsed.experience, education_json: parsed.education, skills_json: parsed.skills, projects_json: parsed.projects, years_experience: parsed.experienceYears, stream: parsed.stream || null });
+          }).catch(function (e) { console.warn('resume save', e); });
+      }
+    } catch (_) {}
+    Utils.showToast('Resume saved for your preparation', 'success', 1200);
+    setTimeout(function () { location.href = dest; }, 350);
+  }
+  $('startIvBtn').addEventListener('click', function () { useThisResume('../interview/interview-setup.html'); });
+  $('startPlanBtn').addEventListener('click', function () { useThisResume('../preparation/preparation-plan.html'); });
   $('pdfBtn').addEventListener('click', async function () {
     if (!ready()) return;
     if (/[^\u0000-ɏ–-…₹]/.test(A.plainText(d))) Utils.showToast('Tip: write your resume in English — most ATS read English only.', 'info', 3500);
@@ -211,12 +253,17 @@
     }
     btn.disabled = true; var old = btn.innerHTML; btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Improving…';
     try {
-      var r = await OpenAIInterview.improveResume({ resume: { title: d.contact.title, summary: d.summary, skills: d.skills, experience: d.experience, projects: d.projects, education: d.education }, job: job });
+      var mm = A.keywordMatch(d, job);
+      var r = await OpenAIInterview.improveResume({ resume: { title: d.contact.title, summary: d.summary, skills: d.skills, experience: d.experience, projects: d.projects, education: d.education, certifications: d.certifications },
+        job: job, keywords: mm.keywords || [], missing: mm.missing || [] });
       if (r.summary) d.summary = r.summary;
+      if (r.title && !d.contact.title) d.contact.title = r.title;
+      (r.skills || []).forEach(function (k) { k = String(k).trim(); if (k && k.length < 40 && d.skills.map(function (x) { return x.toLowerCase(); }).indexOf(k.toLowerCase()) < 0) d.skills.push(k); });
       (r.experience || []).forEach(function (x) { var i = Number(x.index); if (d.experience[i] && Array.isArray(x.bullets) && x.bullets.length) d.experience[i].bullets = x.bullets.map(String); });
       (r.projects || []).forEach(function (x) { var i = Number(x.index); if (d.projects[i] && Array.isArray(x.bullets) && x.bullets.length) d.projects[i].bullets = x.bullets.map(String); });
       renderEditor(); refresh();
-      Utils.showToast('Improved. Replace any [placeholders] with your real numbers.', 'success', 4000);
+      var after = A.keywordMatch(d, job);
+      Utils.showToast('Improved' + (after.pct != null ? ' — job match now ' + after.pct + '%' : '') + '. Replace any [placeholders] with your real numbers.', 'success', 5000);
     } catch (e) {
       console.warn(e);
       Utils.showToast(/sign in/i.test((e && e.message) || '') ? 'Sign in again to use AI.' : 'AI is busy — try again in a minute.', 'warning');

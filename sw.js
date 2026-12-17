@@ -3,7 +3,7 @@
  * - Static assets + approved CDN libraries/fonts: stale-while-revalidate
  * - Supabase / AI / any other origin: never cached (always network)
  */
-const CACHE = 'mockmaster-v5.2';
+const CACHE = 'mockmaster-v5.3';
 const PRECACHE = [
   './',
   './index.html',
@@ -30,6 +30,7 @@ const PRECACHE = [
   './assets/js/prep-plan.js',
   './assets/css/prep-plan.css',
   './assets/js/ats-resume.js',
+  './assets/js/job-match.js',
   './assets/js/voice.js',
   './assets/js/prep-plan.js',
   './assets/css/plan.css',

@@ -72,10 +72,15 @@
     return [d.contact.title, d.summary, d.skills.join(' '),
       d.experience.map(function (e) { return [e.role, e.company, e.bullets.join(' ')].join(' '); }).join(' '),
       d.projects.map(function (p) { return [p.name, p.tech, p.bullets.join(' ')].join(' '); }).join(' '),
-      d.education.map(function (e) { return e.degree + ' ' + e.school; }).join(' '), d.certifications.join(' ')].join(' ').toLowerCase();
+      d.education.map(function (e) { return e.degree + ' ' + e.school; }).join(' '), d.certifications.join(' '), (d.achievements || []).join(' '), (d.languages || []).join(' ')].join(' ').toLowerCase();
   }
 
   function keywordMatch(d, job) {
+    // Same engine as the Job Match page, so the builder and the upload give the same %
+    if (global.JobMatch) {
+      var m = JobMatch.match(job, plainText(d));
+      return { keywords: m.keywords, found: m.matched, missing: m.partial.concat(m.missing), partial: m.partial, pct: m.pct };
+    }
     var kws = jobKeywords(job), txt = resumeText(d);
     var found = [], missing = [];
     kws.forEach(function (k) {
@@ -103,7 +108,7 @@
     var verbPct = allBullets.length ? allBullets.filter(function (b) { return VERBS.test(b); }).length / allBullets.length : 0;
     add(verbPct >= 0.6, 'Bullets start with action verbs', 'E.g. Managed, Designed, Treated, Reduced, Prepared.', 8);
     var numPct = allBullets.length ? allBullets.filter(function (b) { return /\d|\[/.test(b); }).length / allBullets.length : 0;
-    add(numPct >= 0.3, 'Results are measured with numbers', 'Add numbers: patients/day, % saved, units, people trained.', 8);
+    add(numPct >= 0.3, 'Results are measured with numbers', 'Add at least one number to 1 in 3 bullets — how many, how much or how often (e.g. 300+ entries/month, 20 files/day, 15% faster, 5 people trained).', 8);
     add(d.education.length, 'Education section', 'Include degree, institute and year.', 8);
     if (match && match.pct != null) add(match.pct >= 60, 'Matches the job keywords (60%+)', 'Now ' + match.pct + '%. Add missing skills only if you have them.', 8);
     var score = Math.round(out.reduce(function (s, x) { return s + (x.ok ? x.w : 0); }, 0) / out.reduce(function (s, x) { return s + x.w; }, 0) * 100);
@@ -389,7 +394,33 @@
     }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
 
+  /** Builder draft → the resume object used by interview, plan and job match */
+  function toParsed(d) {
+    var c = d.contact || {};
+    var years = 0;
+    (d.experience || []).forEach(function (e) {
+      var s = parseInt(String(e.start).match(/(19|20)\d\d/) || [0], 10);
+      var en = /present|current|now/i.test(e.end || '') ? new Date().getFullYear() : parseInt(String(e.end).match(/(19|20)\d\d/) || [0], 10);
+      if (s && en && en >= s) years += en - s;
+    });
+    var text = plainText(d);
+    var out = {
+      name: c.name || 'Candidate', email: c.email || '', phone: c.phone || '', location: c.location || '', linkedin: c.linkedin || '',
+      currentRole: c.title || (d.experience[0] && d.experience[0].role) || '', summary: d.summary || '',
+      skills: { technical: d.skills.slice(), soft: [] },
+      experience: d.experience.map(function (e) { return { role: e.role, company: e.company, location: e.location, duration: [e.start, e.end].filter(Boolean).join(' - '), responsibilities: e.bullets.slice() }; }),
+      projects: d.projects.map(function (p) { return { name: p.name, tech: String(p.tech || '').split(/,\s*/).filter(Boolean), description: p.bullets.join('. '), highlights: p.bullets.slice() }; }),
+      education: d.education.map(function (e) { return { degree: e.degree, institution: e.school, year: e.year, grade: e.score }; }),
+      certifications: d.certifications.slice(), achievements: (d.achievements || []).slice(), languages: (d.languages || []).slice(),
+      experienceYears: years, rawText: text, rawTextPreview: text.slice(0, 2000), rawTextLength: text.length,
+      fileName: 'MockMaster ATS resume', source: 'builder', uploadedAt: new Date().toISOString()
+    };
+    if (global.Streams) { try { out.stream = Streams.detect({ title: c.title, text: text }).id; } catch (_) {} }
+    return out;
+  }
+
   global.ATSResume = {
+    toParsed: toParsed,
     blank: blank, fromParsed: fromParsed, load: load, save: save, lines: lines,
     keywordMatch: keywordMatch, checks: checks, polishBullet: polishBullet,
     renderHTML: renderHTML, toPDF: toPDF, toDOCX: toDOCX, plainText: plainText, TEMPLATES: TEMPLATES

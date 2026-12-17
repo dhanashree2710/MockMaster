@@ -52,10 +52,22 @@
         <!-- Filled by JS -->
       </div>
 
-      <div class="text-center mt-4">
+      <div class="text-center mt-4" id="nextNoJob">
         <a href="../job/job-description.html" class="btn-primary-app btn-lg">
           Add Job Description <i class="bi bi-arrow-right ms-1"></i>
         </a>
+      </div>
+      <div class="card-app mt-4 d-none" id="nextWithJob">
+        <div class="card-body d-flex flex-wrap align-items-center justify-content-between gap-3">
+          <div>
+            <div class="fw-bold">Job match for <span id="njTitle"></span>: <span id="njScore" class="text-primary"></span></div>
+            <div class="small text-muted">Using the job description you already gave. <a href="../job/job-description.html">Change job</a></div>
+          </div>
+          <div class="d-flex flex-wrap gap-2">
+            <a href="../job/resume-job-match.html" class="btn-outline-app"><i class="bi bi-bullseye me-1"></i> See match details</a>
+            <a href="../interview/interview-setup.html" class="btn-primary-app"><i class="bi bi-mic-fill me-1"></i> Start mock interview</a>
+          </div>
+        </div>
       </div>
     </div>
   </main>
@@ -74,9 +86,22 @@
   <script src="../../assets/js/theme.js"></script>
   <script src="../../assets/js/utils.js"></script>
   <script src="../../assets/js/app.js"></script>
+  <script src="../../assets/js/streams.js"></script>
+  <script src="../../assets/js/job-match.js"></script>
   <script>
     (function () {
     const r = Utils.getStored(STORAGE_KEYS.resume, null);
+    (function nextStep() {
+      const job = Utils.getStored(STORAGE_KEYS.job, null);
+      if (!job || !r || !window.JobMatch) return;
+      const m = JobMatch.match(job, r);
+      if (!m.hasJob) return;
+      Utils.setStored(STORAGE_KEYS.match, m);
+      document.getElementById('nextNoJob').classList.add('d-none');
+      document.getElementById('nextWithJob').classList.remove('d-none');
+      document.getElementById('njTitle').textContent = job.position || job.title || 'your job';
+      document.getElementById('njScore').textContent = m.score + '%';
+    })();
     if (!r || typeof r !== 'object') {
       document.getElementById('profileContent').innerHTML =
         '<div class="col-12 text-center py-5"><i class="bi bi-file-earmark-person display-4 text-muted"></i>' +

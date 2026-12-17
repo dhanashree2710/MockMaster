@@ -112,6 +112,7 @@ Responsibilities: Assess and treat orthopaedic and sports-injury patients, plan 
   <script src="../../assets/js/utils.js"></script>
   <script src="../../assets/js/app.js"></script>
   <script src="../../assets/js/streams.js"></script>
+  <script src="../../assets/js/job-match.js"></script>
   <script>
     document.getElementById('jdZone')?.addEventListener('click', () => document.getElementById('jdFile').click());
 
@@ -183,6 +184,16 @@ Responsibilities: Assess and treat orthopaedic and sports-injury patients, plan 
         }
       });
 
+      // Clean keywords (labels, filler words, sentences removed) — same rules as every other page
+      const cleaned = [];
+      foundSkills.forEach(k => {
+        String(k).split(/\s+or\s+|\s+\/\s+/i).length > 1
+          ? (JobMatch.cleanKeyword(k.replace(/^[^:]*:\s*/, '')) && cleaned.push(k.replace(/^[^:]*:\s*/, '')))
+          : (JobMatch.cleanKeyword(k) && cleaned.push(JobMatch.cleanKeyword(k)));
+      });
+      foundSkills.length = 0;
+      cleaned.forEach(k => { if (!foundSkills.some(f => f.toLowerCase() === k.toLowerCase())) foundSkills.push(k); });
+
       return {
         position,
         company: company || '',
@@ -201,26 +212,21 @@ Responsibilities: Assess and treat orthopaedic and sports-injury patients, plan 
     // Compute simple match against stored resume
     function computeMatch(job, resume) {
       if (!job || !resume) return { score: 0, matched: [], missing: [], partial: [] };
-      const resumeBlob = [
-        resume.currentRole || '',
-        ...(resume.skills?.technical || []),
-        ...(resume.skills?.soft || []),
-        ...(resume.skills?.tools || []),
-        ...(resume.competencies || []),
-        ...((resume.experience || []).flatMap(e => [e.role || '', ...(e.responsibilities || [])])),
-        ...((resume.projects || []).map(p => (p.name || '') + ' ' + (p.description || '')))
-      ].join(' ').toLowerCase();
-
-      const keywords = (job.skills || job.requiredSkills || []).map(s => String(s).trim()).filter(Boolean);
-      const matched = [];
-      const missing = [];
-      keywords.forEach(k => {
-        if (resumeBlob.includes(k.toLowerCase())) matched.push(k);
-        else missing.push(k);
-      });
-      const score = keywords.length ? Math.round((matched.length / keywords.length) * 100) : 50;
-      return { score, matched, missing, partial: [] };
+      return JobMatch.match(job, resume);
     }
+
+    // Already gave a job description? Show it so the user does not have to type it again.
+    (function prefill() {
+      const saved = Utils.getStored(STORAGE_KEYS.job, null);
+      const box = document.getElementById('jdText');
+      if (saved && box && !box.value && (saved.raw_text || saved.description)) {
+        box.value = saved.raw_text || saved.description;
+        const note = document.createElement('div');
+        note.className = 'small text-muted mt-2';
+        note.innerHTML = '<i class="bi bi-info-circle me-1"></i>Your last job description is filled in. Edit it or tap Analyze to update the match.';
+        box.insertAdjacentElement('afterend', note);
+      }
+    })();
 
     document.getElementById('analyzeJobBtn').addEventListener('click', async () => {
       const raw = (document.getElementById('jdText')?.value || '').trim();

@@ -141,3 +141,13 @@
 .ats-doc.ats-compact h1 { font-size: 18pt; color: #464646; }
 .ats-doc.ats-compact h2 { margin-top: 8px; font-size: 10pt; color: #464646; }
 @media (max-width: 520px) { .ats-doc.ats-executive { margin: -20px -18px 0; } .ats-doc.ats-executive h1, .ats-doc.ats-executive .ats-title, .ats-doc.ats-executive .ats-contact { padding-left: 18px; padding-right: 18px; } .ats-doc.ats-executive > :not(h1):not(.ats-title):not(.ats-contact) { margin-left: 18px; margin-right: 18px; } }
+
+/* Next step: use this resume straight away */
+.ats-next{margin-top:1.25rem;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:1rem;padding:1.1rem 1.25rem;border-radius:18px;
+  background:linear-gradient(135deg,rgba(13,148,136,.10),rgba(109,93,252,.10));border:1px solid rgba(109,93,252,.25)}
+.ats-next-text{display:flex;flex-direction:column;gap:.25rem;min-width:220px;flex:1}
+.ats-next-text b{font-size:1.02rem;color:var(--text)}
+.ats-next-text span{font-size:.88rem;color:var(--text-muted)}
+.ats-next-btns{display:flex;flex-wrap:wrap;gap:.5rem}
+@media (max-width:575px){.ats-next-btns{width:100%}.ats-next-btns>*{flex:1;justify-content:center}}
+.ats-chip.part{background:rgba(245,158,11,.12);color:#B45309;border-color:rgba(245,158,11,.35)}

@@ -151,6 +151,7 @@
   <script src="../../assets/js/app.js"></script>
   <script src="../../assets/js/streams.js"></script>
   <script src="../../assets/js/resume-parser.js"></script>
+  <script src="../../assets/js/job-match.js"></script>
   <script>
     const zone = document.getElementById('uploadZone');
     const input = document.getElementById('resumeFile');
@@ -221,7 +222,11 @@
       // A new resume means new questions: forget any half-finished interview
       try { localStorage.removeItem('mm_active_interview'); } catch (_) {}
       Utils.setStored(STORAGE_KEYS.resume, data);
-
+      // A job description is already saved: update the match now — no need to type the JD again
+      try {
+        const savedJob = Utils.getStored(STORAGE_KEYS.job, null);
+        if (savedJob && window.JobMatch) Utils.setStored(STORAGE_KEYS.match, JobMatch.match(savedJob, data));
+      } catch (_) {}
       try {
         if (window.DB && DB.isConfigured && DB.isConfigured() && DB.getSession && DB.getSession()) {
           const ext = (file.name.split('.').pop() || 'pdf').toLowerCase();
