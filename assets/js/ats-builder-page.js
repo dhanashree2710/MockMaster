@@ -119,10 +119,58 @@
     var part = m.partial || [];
     $('kwMissing').innerHTML = m.missing.map(function (k) { var p = part.indexOf(k) >= 0; return '<button type="button" class="ats-chip miss' + (p ? ' part' : '') + '" data-addskill="' + esc(k) + '"' + (p ? ' title="Partly in your resume — use the exact words"' : '') + '>+ ' + esc(k) + '</button>'; }).join('');
     $('checks').innerHTML = ch.items.map(function (c) {
-      return '<li class="' + (c.ok ? 'ok' : 'no') + '"><i class="bi ' + (c.ok ? 'bi-check-circle-fill' : 'bi-exclamation-circle-fill') + '"></i><div>' + esc(c.label) + (c.ok ? '' : '<small>' + esc(c.tip) + '</small>') + '</div></li>';
+      var extra = (!c.ok && /measured with numbers/.test(c.label)) ? numberHelper() : '';
+      return '<li class="' + (c.ok ? 'ok' : 'no') + '"><i class="bi ' + (c.ok ? 'bi-check-circle-fill' : 'bi-exclamation-circle-fill') + '"></i><div>' + esc(c.label) + (c.ok ? '' : '<small>' + esc(c.tip) + '</small>') + extra + '</div></li>';
     }).join('');
     clearTimeout(saveTimer); saveTimer = setTimeout(function () { A.save(d); }, 300);
   }
+
+  // ---------------------------------------------- "add a number" helper
+  // Lists the bullets without a number and asks one simple question for each,
+  // so the user can type the real figure and it is added to that bullet.
+  function bulletRefs() {
+    var out = [];
+    d.experience.forEach(function (e, i) { e.bullets.forEach(function (b, j) { out.push({ k: 'experience', i: i, j: j, text: b, where: e.role || e.company || 'Experience' }); }); });
+    d.projects.forEach(function (p, i) { p.bullets.forEach(function (b, j) { out.push({ k: 'projects', i: i, j: j, text: b, where: p.name || 'Project' }); }); });
+    return out;
+  }
+  function numberQuestion(b) {
+    var t = b.toLowerCase();
+    if (/file|record|entr|document|report|return|ticket|order|transaction|application|letter/.test(t)) return { q: 'How many, how often?', ex: 'e.g. 40+ files per day / 24 monthly reports' };
+    if (/patient|client|customer|student|visitor|caller|citizen|applicant|case/.test(t)) return { q: 'How many people per day / week / month?', ex: 'e.g. 25+ patients per day' };
+    if (/team|staff|trained|train|mentor|led|supervis|volunteer|member/.test(t)) return { q: 'How many people?', ex: 'e.g. team of 6 / 12 staff trained' };
+    if (/reduc|improv|increas|faster|sav|cut|grow|boost|decreas/.test(t)) return { q: 'By how much?', ex: 'e.g. by 20% / saved 5 hours a week' };
+    if (/sale|revenue|budget|cost|fund|collect|amount|payment|invoice|₹|rs/.test(t)) return { q: 'How much money or how many?', ex: 'e.g. ₹12 lakh per month / 300+ invoices' };
+    if (/project|app|website|module|feature|campaign|event|session|class|workshop/.test(t)) return { q: 'How many or how big?', ex: 'e.g. 5 projects / 200+ users / 10 workshops' };
+    return { q: 'How many, how much or how often?', ex: 'e.g. 30+ per week / 3 years / 15%' };
+  }
+  function numberHelper() {
+    var refs = bulletRefs(), without = refs.filter(function (r) { return !/\d|\[/.test(r.text); });
+    var need = Math.max(0, Math.ceil(refs.length * 0.3) - (refs.length - without.length));
+    if (!without.length) return '';
+    return '<div class="num-help"><div class="num-help-head">Add a real number to ' + (need > 1 ? 'at least ' + need + ' of these bullets' : 'one of these bullets') + ' — only what is true for you:</div>' +
+      without.slice(0, 6).map(function (r) {
+        var q = numberQuestion(r.text);
+        return '<div class="num-row"><div class="num-bullet"><span>' + esc(r.where) + ':</span> ' + esc(r.text) + '</div>' +
+          '<div class="num-q">' + esc(q.q) + '</div>' +
+          '<div class="num-in"><input type="text" maxlength="40" placeholder="' + esc(q.ex) + '" data-numfor="' + r.k + ':' + r.i + ':' + r.j + '">' +
+          '<button type="button" class="btn-primary-app btn-sm" data-numadd="' + r.k + ':' + r.i + ':' + r.j + '">Add</button></div></div>';
+      }).join('') + '</div>';
+  }
+  function addNumber(key) {
+    var inp = document.querySelector('[data-numfor="' + key + '"]'), v = inp ? inp.value.trim() : '';
+    if (!/\d/.test(v)) { Utils.showToast('Type a number, e.g. 25 patients per day', 'warning'); if (inp) inp.focus(); return; }
+    var p = key.split(':'), list = d[p[0]][+p[1]].bullets, j = +p[2];
+    list[j] = String(list[j]).replace(/[\s.;,]+$/, '') + ' — ' + v.replace(/^[\s—–,-]+/, '');
+    renderEditor(); refresh();
+    Utils.showToast('Number added', 'success', 1200);
+  }
+  $('checks').addEventListener('click', function (e) {
+    var b = e.target.closest('[data-numadd]'); if (b) addNumber(b.getAttribute('data-numadd'));
+  });
+  $('checks').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && e.target.matches('[data-numfor]')) { e.preventDefault(); addNumber(e.target.getAttribute('data-numfor')); }
+  });
 
   // ------------------------------------------------------------------ events
   $('editor').addEventListener('change', function (e) {

@@ -95,3 +95,8 @@ Cause: two versions of the interview code were merged together. The setup and in
   `supabase functions deploy ai-chat` and `supabase secrets set GROQ_API_KEY=gsk_...`
   If you set ALLOWED_ORIGIN, it must be exactly the app's domain (otherwise the browser blocks the call and the app shows "no internet").
 - Service-worker cache is now `mockmaster-v5.4`.
+
+## Update — 19 Dec 2026 (2): "Results are measured with numbers" now has a fix-it helper
+
+- When this check fails, it lists the bullets without a number and asks one simple question for each ("How many people per day?", "How many, how often?", "By how much?"). The user types the real figure and taps Add (or presses Enter), and it is added to that bullet. The check turns green once 1 in 3 bullets has a number.
+- Service-worker cache is now `mockmaster-v5.5`.

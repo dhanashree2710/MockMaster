@@ -151,3 +151,15 @@
 .ats-next-btns{display:flex;flex-wrap:wrap;gap:.5rem}
 @media (max-width:575px){.ats-next-btns{width:100%}.ats-next-btns>*{flex:1;justify-content:center}}
 .ats-chip.part{background:rgba(245,158,11,.12);color:#B45309;border-color:rgba(245,158,11,.35)}
+
+/* "Add a number" helper inside the checklist */
+.num-help{margin-top:.6rem;padding:.75rem;border-radius:14px;background:rgba(245,158,11,.07);border:1px dashed rgba(245,158,11,.45)}
+.num-help-head{font-size:.85rem;font-weight:600;margin-bottom:.5rem;color:var(--text)}
+.num-row{padding:.55rem 0;border-top:1px solid rgba(0,0,0,.06)}
+.num-row:first-of-type{border-top:0}
+.num-bullet{font-size:.85rem;color:var(--text)}
+.num-bullet span{font-weight:600;color:var(--text-muted)}
+.num-q{font-size:.8rem;color:#B45309;margin:.2rem 0 .35rem}
+.num-in{display:flex;gap:.4rem}
+.num-in input{flex:1;min-width:0;border:1px solid var(--border,#d9dce3);border-radius:10px;padding:.4rem .6rem;font-size:.88rem;background:var(--card-bg,#fff);color:var(--text)}
+.num-in .btn-sm{padding:.35rem .8rem;font-size:.85rem;white-space:nowrap}
