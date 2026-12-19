@@ -244,29 +244,50 @@
     catch (_) { Utils.showToast('Copy not allowed here — use PDF or Word', 'info'); }
   });
 
+  function whyNoAI(e) {
+    var st = e && e.status, msg = (e && e.message) || '';
+    if (st === 401 || /sign in|login|session/i.test(msg)) return 'your login session has expired — sign out and sign in again to use AI';
+    if (st === 429 || /limit/i.test(msg)) return 'today\'s AI limit is reached — try again later';
+    if (st === 404) return 'the AI service is not deployed yet (ai-chat function)';
+    if (st === 503 || /not configured/i.test(msg)) return 'the AI key is not set on the server (GROQ_API_KEY)';
+    if (st === 408) return 'the AI took too long to answer';
+    if (st === 0 || /reach|network|fetch/i.test(msg)) return 'there is no internet connection';
+    return 'the AI service is busy';
+  }
+  function improveOffline(reason) {
+    var ch = A.offlineImprove(d, job);
+    renderEditor(); refresh();
+    var after = A.keywordMatch(d, job);
+    Utils.showToast((reason ? 'AI not available: ' + reason + '. ' : '') +
+      (ch.length ? 'Improved without AI: ' + ch.join(', ') + '.' : 'Your resume already uses the job keywords it can — add the missing skills you really have.') +
+      (after.pct != null ? ' Job match: ' + after.pct + '%.' : ''), ch.length ? 'info' : 'warning', 7000);
+  }
+
   $('aiBtn').addEventListener('click', async function () {
     var btn = this;
-    if (!(window.OpenAIInterview && OpenAIInterview.isConfigured && OpenAIInterview.isConfigured())) {
-      d.experience.forEach(function (e) { e.bullets = e.bullets.map(A.polishBullet); });
-      d.projects.forEach(function (p) { p.bullets = p.bullets.map(A.polishBullet); });
-      renderEditor(); refresh(); Utils.showToast('AI is offline — wording tidied instead.', 'info'); return;
+    if (!d.summary && !d.experience.length && !d.projects.length && !d.skills.length) {
+      Utils.showToast('Fill in your summary, skills or experience first — AI improves what you write.', 'warning', 4500); return;
     }
+    if (!(window.OpenAIInterview && OpenAIInterview.isConfigured && OpenAIInterview.isConfigured())) { improveOffline('AI is not set up in this app'); return; }
     btn.disabled = true; var old = btn.innerHTML; btn.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Improving…';
+    var beforePct = A.keywordMatch(d, job).pct;
     try {
       var mm = A.keywordMatch(d, job);
       var r = await OpenAIInterview.improveResume({ resume: { title: d.contact.title, summary: d.summary, skills: d.skills, experience: d.experience, projects: d.projects, education: d.education, certifications: d.certifications },
         job: job, keywords: mm.keywords || [], missing: mm.missing || [] });
-      if (r.summary) d.summary = r.summary;
+      var n = 0;
+      if (r.summary) { d.summary = r.summary; n++; }
       if (r.title && !d.contact.title) d.contact.title = r.title;
-      (r.skills || []).forEach(function (k) { k = String(k).trim(); if (k && k.length < 40 && d.skills.map(function (x) { return x.toLowerCase(); }).indexOf(k.toLowerCase()) < 0) d.skills.push(k); });
-      (r.experience || []).forEach(function (x) { var i = Number(x.index); if (d.experience[i] && Array.isArray(x.bullets) && x.bullets.length) d.experience[i].bullets = x.bullets.map(String); });
-      (r.projects || []).forEach(function (x) { var i = Number(x.index); if (d.projects[i] && Array.isArray(x.bullets) && x.bullets.length) d.projects[i].bullets = x.bullets.map(String); });
+      (r.skills || []).forEach(function (k) { k = String(k).trim(); if (k && k.length < 40 && d.skills.map(function (x) { return x.toLowerCase(); }).indexOf(k.toLowerCase()) < 0) { d.skills.push(k); n++; } });
+      (r.experience || []).forEach(function (x) { var i = Number(x.index); if (d.experience[i] && x.bullets.length) { d.experience[i].bullets = x.bullets.map(String); n++; } });
+      (r.projects || []).forEach(function (x) { var i = Number(x.index); if (d.projects[i] && x.bullets.length) { d.projects[i].bullets = x.bullets.map(String); n++; } });
       renderEditor(); refresh();
       var after = A.keywordMatch(d, job);
-      Utils.showToast('Improved' + (after.pct != null ? ' — job match now ' + after.pct + '%' : '') + '. Replace any [placeholders] with your real numbers.', 'success', 5000);
+      Utils.showToast('Improved with AI' + (after.pct != null ? ' — job match ' + (beforePct != null && beforePct !== after.pct ? beforePct + '% → ' : '') + after.pct + '%' : '') +
+        (/\[[^\]]+\]/.test(A.plainText(d)) ? '. Replace the [placeholders] with your real numbers.' : '.'), 'success', 6000);
     } catch (e) {
-      console.warn(e);
-      Utils.showToast(/sign in/i.test((e && e.message) || '') ? 'Sign in again to use AI.' : 'AI is busy — try again in a minute.', 'warning');
+      console.warn('[Improve with AI]', e);
+      improveOffline(whyNoAI(e));
     }
     btn.disabled = false; btn.innerHTML = old;
   });

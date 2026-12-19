@@ -394,6 +394,53 @@
     }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
 
+  /**
+   * Improve without AI (no login / no internet / AI limit): uses only facts already in the resume.
+   * - rewrites the summary with the target job title, years and the job keywords the resume shows
+   * - adds those keywords (in the job's exact wording) to Skills
+   * - starts every bullet with an action verb
+   * Returns a short list of what changed.
+   */
+  function offlineImprove(d, job) {
+    var changes = [], m = keywordMatch(d, job || {});
+    var have = (m.found || []).slice();
+    var low = d.skills.map(function (x) { return x.toLowerCase(); });
+    var added = [];
+    have.forEach(function (k) {
+      var alt = String(k).split(' / ')[0];
+      if (low.indexOf(alt.toLowerCase()) < 0) { d.skills.push(alt); low.push(alt.toLowerCase()); added.push(alt); }
+    });
+    if (added.length) changes.push(added.length + ' job keyword' + (added.length > 1 ? 's' : '') + ' added to Skills');
+
+    var before = JSON.stringify([d.experience, d.projects]);
+    d.experience.forEach(function (e) { e.bullets = e.bullets.map(polishBullet); });
+    d.projects.forEach(function (p) { p.bullets = p.bullets.map(polishBullet); });
+    if (JSON.stringify([d.experience, d.projects]) !== before) changes.push('bullets start with action verbs');
+
+    var title = (d.contact.title || (job && (job.position || job.title)) || (d.experience[0] && d.experience[0].role) || '').trim();
+    var years = 0;
+    d.experience.forEach(function (e) {
+      var s1 = parseInt(String(e.start).match(/(19|20)\d\d/) || [0], 10);
+      var e1 = /present|current|now/i.test(e.end || '') ? new Date().getFullYear() : parseInt(String(e.end).match(/(19|20)\d\d/) || [0], 10);
+      if (s1 && e1 && e1 >= s1) years += e1 - s1;
+    });
+    var kws = have.map(function (k) { return String(k).split(' / ')[0]; })
+      .concat(d.skills).filter(function (k, i, a) { return k && a.map(function (x) { return String(x).toLowerCase(); }).indexOf(String(k).toLowerCase()) === i; });
+    function list(a) { return a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]; }
+    if (title && kws.length) {
+      var s = title.charAt(0).toUpperCase() + title.slice(1) + (years ? ' with ' + years + '+ year' + (years > 1 ? 's' : '') + ' of experience in ' : ' trained in ') + list(kws.slice(0, 3)) + '.';
+      if (kws.length > 3) s += ' Skilled in ' + list(kws.slice(3, 7)) + '.';
+      var old = String(d.summary || '').split(/(?<=[.!?])\s+/).filter(function (x) {
+        return x.trim() && x.toLowerCase().indexOf(title.toLowerCase()) !== 0 && !/^(skilled in|with \d)/i.test(x.trim());
+      });
+      var out = s;
+      for (var i = 0; i < old.length && (out + ' ' + old[i]).split(/\s+/).length <= 80; i++) out += ' ' + old[i].trim();
+      if (out !== d.summary) { d.summary = out; changes.push('summary rewritten for ' + title); }
+    }
+    if (!d.contact.title && title) d.contact.title = title;
+    return changes;
+  }
+
   /** Builder draft → the resume object used by interview, plan and job match */
   function toParsed(d) {
     var c = d.contact || {};
@@ -421,6 +468,7 @@
 
   global.ATSResume = {
     toParsed: toParsed,
+    offlineImprove: offlineImprove,
     blank: blank, fromParsed: fromParsed, load: load, save: save, lines: lines,
     keywordMatch: keywordMatch, checks: checks, polishBullet: polishBullet,
     renderHTML: renderHTML, toPDF: toPDF, toDOCX: toDOCX, plainText: plainText, TEMPLATES: TEMPLATES

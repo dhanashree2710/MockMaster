@@ -79,3 +79,19 @@ Cause: two versions of the interview code were merged together. The setup and in
 - Upload: if a JD is already saved, the match is updated automatically. The analysis page shows the match and a Start interview button. The JD page pre-fills the last JD.
 - Re-uploading the PDF made in the builder keeps the builder draft (template and wording).
 - Service-worker cache is now `mockmaster-v5.3`.
+
+## Update — 19 Dec 2026: "Improve with AI" always does something and says why
+
+- AI requests now stop after 60 s, so the spinner can no longer hang.
+- AI answers are read in any shape: ```json fences, bullets as one string, a missing "index", skills as {technical, soft}.
+- If AI can't run, the button says exactly why and still improves the resume offline (summary rewritten for the job title with the keywords the resume shows, keywords added to Skills, bullets start with action verbs). The reasons it can show:
+  - login session expired
+  - ai-chat function not deployed
+  - GROQ_API_KEY not set
+  - daily limit reached
+  - no internet
+  - AI too slow
+- Server checks if the message says the AI service is not deployed or not configured:
+  `supabase functions deploy ai-chat` and `supabase secrets set GROQ_API_KEY=gsk_...`
+  If you set ALLOWED_ORIGIN, it must be exactly the app's domain (otherwise the browser blocks the call and the app shows "no internet").
+- Service-worker cache is now `mockmaster-v5.4`.

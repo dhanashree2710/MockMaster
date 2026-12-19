@@ -74,17 +74,27 @@
   async function chatProxy(messages, temperature) {
     var token = null;
     try { token = global.DB && DB.getAccessToken ? await DB.getAccessToken() : null; } catch (_) {}
-    if (!token) throw new Error('Please sign in to use AI questions');
+    if (!token) { var se = new Error('Please sign in to use AI'); se.status = 401; throw se; }
     var headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
     try { if (typeof SUPABASE_ANON_KEY !== 'undefined') headers.apikey = SUPABASE_ANON_KEY; } catch (_) {}
-    var res = await fetch(proxyUrl(), {
-      method: 'POST',
-      headers: headers,
-      body: JSON.stringify({ messages: messages, temperature: temperature == null ? 0.6 : temperature })
-    });
+    var ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var tm = ctl ? setTimeout(function () { ctl.abort(); }, 60000) : null;   // never spin forever
+    var res;
+    try {
+      res = await fetch(proxyUrl(), {
+        method: 'POST',
+        headers: headers,
+        signal: ctl ? ctl.signal : undefined,
+        body: JSON.stringify({ messages: messages, temperature: temperature == null ? 0.6 : temperature })
+      });
+    } catch (netErr) {
+      var ne = new Error(netErr && netErr.name === 'AbortError' ? 'AI took too long to answer' : 'Cannot reach the AI service (check internet)');
+      ne.status = netErr && netErr.name === 'AbortError' ? 408 : 0;
+      throw ne;
+    } finally { if (tm) clearTimeout(tm); }
     if (!res.ok) {
       var err = await res.json().catch(function () { return {}; });
-      var e = new Error(err.error || ('AI service error ' + res.status));
+      var e = new Error(err.error || err.message || ('AI service error ' + res.status));
       e.status = res.status;
       throw e;
     }
@@ -661,6 +671,28 @@
       (ctx.missing && ctx.missing.length ? '\nNOT YET IN RESUME (add only if the resume content shows it): ' + ctx.missing.slice(0, 20).join(', ') : '') +
       '\n\nRESUME (JSON):\n' + JSON.stringify(payload).slice(0, 9000);
     var data = await chat([{ role: 'system', content: system }, { role: 'user', content: user }], 0.4);
+    if (data && data.resume && typeof data.resume === 'object') data = data.resume;
+    function fixList(list) {
+      return (Array.isArray(list) ? list : []).map(function (x, i) {
+        if (Array.isArray(x)) x = { bullets: x };
+        if (!x || typeof x !== 'object') return null;
+        var b = x.bullets || x.points || x.highlights || x.responsibilities;
+        if (typeof b === 'string') b = b.split(/\n+|•/);
+        b = (Array.isArray(b) ? b : []).map(function (t) { return String(t).replace(/^[\s•\-*]+/, '').replace(/\.\s*$/, '').trim(); }).filter(Boolean);
+        var idx = Number(x.index); if (!isFinite(idx)) idx = i;
+        return b.length ? { index: idx, bullets: b } : null;
+      }).filter(Boolean);
+    }
+    var skills = data.skills;
+    if (skills && !Array.isArray(skills) && typeof skills === 'object') skills = [].concat(skills.technical || [], skills.soft || [], skills.tools || []);
+    if (typeof skills === 'string') skills = skills.split(/[,;|]/);
+    data.experience = fixList(data.experience);
+    data.projects = fixList(data.projects);
+    data.skills = (Array.isArray(skills) ? skills : []).map(function (k) { return String(k).trim(); }).filter(Boolean);
+    if (!data.summary && data.professionalSummary) data.summary = data.professionalSummary;
+    if (!String(data.summary || '').trim() && !data.experience.length && !data.projects.length && !data.skills.length) {
+      var ee = new Error('AI returned an empty answer'); ee.status = 502; throw ee;
+    }
     return {
       title: String(data.title || '').trim(),
       summary: String(data.summary || '').trim(),
